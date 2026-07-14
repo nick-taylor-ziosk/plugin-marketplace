@@ -1,5 +1,7 @@
 # Checkpoint
 
+Home for the Frontend team's experimental and personal Cursor skills.
+
 A Cursor plugin that preserves durable project context before chat compaction or handoff.
 
 ## Included skill

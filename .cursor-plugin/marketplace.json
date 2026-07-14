@@ -3,6 +3,9 @@
   "owner": {
     "name": "Ziosk"
   },
+  "metadata": {
+    "description": "Home for the Frontend team's experimental and personal Cursor skills."
+  },
   "plugins": [
     {
       "name": "checkpoint",
