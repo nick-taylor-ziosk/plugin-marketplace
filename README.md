@@ -1,42 +1,33 @@
-# Checkpoint
+# Frontend Plugin Marketplace
 
-Home for the Frontend team's experimental and personal Cursor skills.
+Home for the Frontend team's experimental and personal Cursor plugins and skills.
 
-A Cursor plugin that preserves durable project context before chat compaction or handoff.
+A marketplace surfaces plugins that can be installed in Cursor. Installing a plugin exposes the skills bundled with that plugin.
 
-## Included skill
+## Add the marketplace in Cursor
+
+1. Clone this repository:
+
+```powershell
+git clone "https://dev.azure.com/ziosk/AI%20PlayPen/_git/checkpoint" "frontend-plugin-marketplace"
+```
+
+2. Open Cursor and select **Customize**.
+3. Choose **Add Plugins from Folder** and select the cloned `frontend-plugin-marketplace` repository.
+4. Cursor loads `.cursor-plugin/marketplace.json` and displays the available plugins under `frontend-plugin-marketplace`.
+5. Install the plugin you want. Its bundled skills then appear in **Customize → Skills** and are available from Agent chat.
+
+## Available plugins
+
+### Checkpoint
+
+Checkpoint preserves durable project context before chat compaction or handoff.
 
 - `/checkpoint` writes durable, effort-scoped context to `.agent-notes/`.
 - `/checkpoint <focus>` limits the sweep to a specific bucket.
 - `/checkpoint promote <item>` promotes one accepted fact, gotcha, or decision into tracked project documentation.
 
-## Local installation
-
-Copy this repository into:
-
-```text
-~/.cursor/plugins/local/checkpoint
-```
-
-On Windows, link the working copy for live development:
-
-```powershell
-New-Item -ItemType Junction `
-  -Path "$HOME\.cursor\plugins\local\checkpoint" `
-  -Target $PWD.Path
-```
-
-The manifest must remain at:
-
-```text
-~/.cursor/plugins/local/checkpoint/.cursor-plugin/plugin.json
-```
-
-Reload Cursor with **Developer: Reload Window**, then confirm the skill appears under **Customize → Skills → Agent Decides**.
-
-## Usage
-
-Invoke the skill from Agent chat:
+After installing the Checkpoint plugin, invoke the skill from Agent chat:
 
 ```text
 /checkpoint

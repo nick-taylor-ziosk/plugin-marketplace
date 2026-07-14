@@ -1,10 +1,10 @@
 {
-  "name": "checkpoint-marketplace",
+  "name": "frontend-plugin-marketplace",
   "owner": {
     "name": "Ziosk"
   },
   "metadata": {
-    "description": "Home for the Frontend team's experimental and personal Cursor skills."
+    "description": "Frontend team's marketplace for experimental and personal Cursor plugins. Clone the repository and add it from Customize to browse plugins under frontend-plugin-marketplace; installing a plugin exposes its bundled skills."
   },
   "plugins": [
     {
