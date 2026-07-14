@@ -1,0 +1,10 @@
+{
+  "name": "checkpoint",
+  "description": "Preserves durable context in project files before chat compaction or handoff.",
+  "version": "0.1.0",
+  "keywords": [
+    "context",
+    "handoff",
+    "memory"
+  ]
+}

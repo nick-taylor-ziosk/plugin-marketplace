@@ -1,20 +1,43 @@
-# Introduction 
-TODO: Give a short introduction of your project. Let this section explain the objectives or the motivation behind this project. 
+# Checkpoint
 
-# Getting Started
-TODO: Guide users through getting your code up and running on their own system. In this section you can talk about:
-1.	Installation process
-2.	Software dependencies
-3.	Latest releases
-4.	API references
+A Cursor plugin that preserves durable project context before chat compaction or handoff.
 
-# Build and Test
-TODO: Describe and show how to build your code and run the tests. 
+## Included skill
 
-# Contribute
-TODO: Explain how other users and developers can contribute to make your code better. 
+- `/checkpoint` writes durable, effort-scoped context to `.agent-notes/`.
+- `/checkpoint <focus>` limits the sweep to a specific bucket.
+- `/checkpoint promote <item>` promotes one accepted fact, gotcha, or decision into tracked project documentation.
 
-If you want to learn more about creating good readme files then refer the following [guidelines](https://docs.microsoft.com/en-us/azure/devops/repos/git/create-a-readme?view=azure-devops). You can also seek inspiration from the below readme files:
-- [ASP.NET Core](https://github.com/aspnet/Home)
-- [Visual Studio Code](https://github.com/Microsoft/vscode)
-- [Chakra Core](https://github.com/Microsoft/ChakraCore)
+## Local installation
+
+Copy this repository into:
+
+```text
+~/.cursor/plugins/local/checkpoint
+```
+
+On Windows, link the working copy for live development:
+
+```powershell
+New-Item -ItemType Junction `
+  -Path "$HOME\.cursor\plugins\local\checkpoint" `
+  -Target $PWD.Path
+```
+
+The manifest must remain at:
+
+```text
+~/.cursor/plugins/local/checkpoint/.cursor-plugin/plugin.json
+```
+
+Reload Cursor with **Developer: Reload Window**, then confirm the skill appears under **Customize → Skills → Agent Decides**.
+
+## Usage
+
+Invoke the skill from Agent chat:
+
+```text
+/checkpoint
+```
+
+The references to `/resume`, `/summarize`, `/handoff`, and `/loop` are companion workflows and are not bundled with this plugin.
