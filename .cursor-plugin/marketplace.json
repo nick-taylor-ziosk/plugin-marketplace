@@ -1,0 +1,13 @@
+{
+  "name": "checkpoint-marketplace",
+  "owner": {
+    "name": "Ziosk"
+  },
+  "plugins": [
+    {
+      "name": "checkpoint",
+      "source": ".",
+      "description": "Preserves durable context in project files before chat compaction or handoff."
+    }
+  ]
+}
