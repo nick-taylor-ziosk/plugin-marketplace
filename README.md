@@ -9,7 +9,7 @@ A marketplace surfaces plugins that can be installed in Cursor. Installing a plu
 1. Clone this repository:
 
 ```powershell
-git clone "https://dev.azure.com/ziosk/AI%20PlayPen/_git/checkpoint" "frontend-plugin-marketplace"
+git clone "https://dev.azure.com/ziosk/AI%20PlayPen/_git/frontend-plugin-marketplace"
 ```
 
 2. Open Cursor and select **Customize**.
