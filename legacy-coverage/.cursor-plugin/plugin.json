@@ -1,0 +1,13 @@
+{
+  "name": "legacy-coverage",
+  "description": "Coverage-driven unit-test generation for the legacy C++ codebase: turns branch-aware Cobertura coverage into ratified, non-tautological tests via a five-phase /cov-* pipeline.",
+  "version": "0.1.0",
+  "keywords": [
+    "coverage",
+    "testing",
+    "unit-tests",
+    "cobertura",
+    "cpp",
+    "legacy"
+  ]
+}

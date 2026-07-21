@@ -1,0 +1,61 @@
+---
+description: Methodology for building behavioral spec sheets that drive unit tests — separate code-evidence from authority and ratify before treating anything as spec. Use whenever creating, editing, or answering a spec sheet / behavioral questionnaire / test-plan source (e.g. *_SPEC_QUESTIONS.md, *.qa.md). Operationalized by the .cursor/commands/cov-* workflow.
+alwaysApply: false
+---
+
+# Spec Sheet Methodology
+
+When building a behavioral spec sheet (to drive unit tests), follow this. This rule
+is operationalized step-by-step by the `.cursor/commands/cov-*` workflow (see
+`/cov-test` for the orchestrator).
+
+## Core principle
+Code produces only **descriptive** statements ("what the code does"). A spec is **normative** ("what it should do"). Deriving a spec from code and testing it = a tautology (a change-detector, not a spec). Read code as **evidence**, but treat findings as **candidates** that an owner must **ratify** before they become spec.
+
+## Per question: decompose, then tag
+Split each question into two lines — **Does** (mechanical: what the code does) and **Should?**
+(normative: what it should do) — instead of a longer field-by-field breakdown; the "Does" line
+*is* the evidence, cited by its own `file:line`, so no separate evidence field is needed. Tag
+every answer with:
+- **Authority:** `code` (module owns it) · `contract` (other team/vendor/wire) · `policy` (human/business/legal)
+- **Status:** `OPEN` (no answer yet) · `PROPOSED` (agent pre-filled an answer + citation,
+  awaiting confirm/override) · `CONFIRM-OBSERVED` (owner confirms current behavior should be
+  locked as-is) · `RATIFIED` (owner confirms a required contract) · `BUG` (owner confirms a
+  genuine defect)
+- **Flags:** `🔒` high-stakes (money/crypto/auth/PII/compliance/data-loss) · `⚠` likely-unintended/bug
+
+`PROPOSED` is a sub-state of `OPEN`: the underlying evidence source (`TEST`/`VENDOR`/`INFERRED`)
+is named in the `Proposed:` line's citation, not a separate `Evidence:` tag.
+
+## Escalation litmus — any "yes" needs SME/owner ratification (not code-authoritative)
+1. **Normativity** — does it require deciding what *should* happen? (Could code change here without it being a bug?)
+2. **Ownership** — does a human/team/vendor/regulation own the contract?
+3. **Stakes** — money / crypto / auth / PII / compliance / data-loss / a user-facing promise?
+4. **Boundary** — edge / error / timeout / conflict / concurrency case?
+5. **Externality** — observed across a trust boundary (guest, POS, server, auditor)?
+6. **Absence** — asserting the *absence* of behavior? (Code proves absence; only an owner says if it's acceptable.)
+
+All "no" → genuinely code-authoritative (deterministic internal transforms, data shapes, enums, low stakes); ratify in bulk.
+
+## Status drives the test you may write
+- `CONFIRM-OBSERVED` → `[characterization]` test (locks current behavior; label it; NOT a requirement).
+- `RATIFIED` → `[spec]` test (a real requirement).
+- `OPEN` / `PROPOSED` (until confirmed) → no test yet; never invent behavior.
+- `BUG` → no auto-spec; log it, never promote a `⚠` likely-bug to a `[spec]` test without review.
+
+## Assertions: behavior, not implementation
+Prefer observable outcomes (return value, event, state, wire request/response). Interaction/private-state assertions are acceptable only as characterization tests, or when the collaboration *is* the external contract (e.g. an HTTP header).
+
+## Workflow
+1. Harvest current behavior from code + existing tests (cite `file:line`).
+2. Decompose into `Does` (mechanical) vs. `Should?` (normative).
+3. Classify each with the litmus → Authority + Status; pre-answer with `PROPOSED` + citation
+   when a confident `TEST`/`VENDOR`/`INFERRED` source exists.
+4. Escalate high-stakes mechanics to ratification even if obvious.
+5. Batch `OPEN`/`PROPOSED` items per owner; send early.
+6. Write tests by status; keep assertions observable.
+7. On owner confirmation, flip `OPEN`/`PROPOSED` → `CONFIRM-OBSERVED`/`RATIFIED`/`BUG` and
+   author or upgrade the test accordingly.
+
+## Gut check for any answer
+"If the code is wrong here, who decides what's right?" If the answer is a person / a contract / a law → it is not spec until they say so.
