@@ -1,0 +1,204 @@
+---
+description: Universal standards for generating unit tests using C++, Catch2, and Trompeloeil. Enforces DAMP, AAA, and strict AI protocols.
+globs: **/*.{cpp,h,hpp}
+alwaysApply: false
+---
+
+# C++ Unit Testing Standards (Catch2 & Trompeloeil)
+
+You MUST strictly follow these standards when generating or modifying unit tests. Prioritize C++20 best practices, readability, and regression-catching power.
+
+---
+
+## 1. Directives & Core Philosophy
+
+- **Rule Zero**: NEVER write tests for code you do not fully understand. If the target logic is ambiguous, ask the user to clarify the functional specification before writing assertions.
+- **Scope**: Focus exclusively on public interfaces. NEVER test private methods or internal state variables directly. Test private/internal logic transitively through the public methods that invoke them.
+
+---
+
+## 2. State Verification over Interaction Verification
+
+- **State Verification (Preferred)**: Assert on returned values, output parameters, or observable public state changes of the system under test.
+- **Interaction Verification (Avoid)**: Asserting that specific internal methods were called on mocked dependencies (e.g., using Trompeloeil `REQUIRE_CALL`).
+- **Rule**: Only use Trompeloeil mock expectations when verifying critical boundaries where a side-effect (like sending a network packet, writing to a file, or triggering an external event) is the primary deliverable of the function.
+
+### Code Example: State vs. Interaction
+
+```cpp
+// ❌ BAD: Interaction Verification (Testing implementation details)
+TEST_CASE("Calculator service logs addition") {
+    auto loggerMock = std::make_shared<MockLogger>();
+    Calculator calc(loggerMock);
+    REQUIRE_CALL(*loggerMock, Log("Adding 2 and 3")).TIMES(1); // Over-coupling!
+
+    int result = calc.Add(2, 3);
+    REQUIRE(result == 5);
+}
+
+// ✅ GOOD: State Verification (Testing observable public behavior)
+TEST_CASE("Calculator performs addition correctly") {
+    Calculator calc;
+
+    int result = calc.Add(2, 3);
+
+    REQUIRE(result == 5);
+}
+```
+
+---
+
+## 3. DAMP (Descriptive And Meaningful Phrases) over DRY
+
+- **Rule**: Each test case or `SECTION` MUST be entirely self-contained. The reader should never have to navigate up to a complex base class, constructor fixture, or external setup utility to understand the inputs or system state.
+- **Do not share setup logic** across unrelated tests unless it is extremely boilerplate (like allocating a container). Explicit, local inline setup is preferred even if it introduces minor duplication.
+
+---
+
+## 4. Structuring with Arrange-Act-Assert (AAA)
+
+Every Catch2 `TEST_CASE` or `SECTION` must still be **structured** as three phases, separated by a
+single blank line so they are visually distinct:
+
+1. **Arrange**: Initialize SUT (System Under Test), construct dependencies, and prepare input values.
+2. **Act**: Invoke the single method under test. Keep this to **exactly one line** whenever possible.
+3. **Assert**: Verify outputs, state changes, or side-effects.
+
+**Do NOT label the phases with `// Arrange` / `// Act` / `// Assert` comments.** Those are structural
+narration. The blank-line separation, a descriptive `TEST_CASE`/`SECTION` name, and the `INFO()`
+messages on non-obvious assertions (Protocol C) already convey the structure and intent. Add a phase
+comment only when a step is genuinely non-obvious (e.g. a complex multi-object Arrange), and make it
+explain *why* — never merely restate the phase name.
+
+```cpp
+// ✅ GOOD: blank-line-separated phases; the SECTION name states the intent, no phase labels
+SECTION("Retrieve profile for registered user") {
+    UserService service;
+    UserId userId = service.RegisterUser("alice@example.com");
+
+    UserProfile profile = service.GetProfile(userId);
+
+    REQUIRE(profile.email == "alice@example.com");
+}
+```
+
+---
+
+## 5. Atomic Single-Behavior Tests
+
+- **Rule**: Each `TEST_CASE` or `SECTION` must verify exactly one logical rule or path.
+- **DO NOT** lump multiple distinct behaviors, actions, or boundary states into a single sequential test block. If an assertion fails on line 10, the developer must immediately know exactly what behavior is broken without guessing.
+
+---
+
+## 6. AI Generation Protocols (Anti-Pitfalls)
+
+### Protocol A: Spec-First Test Derivation
+- **Avoid Tautological Testing**: Do not look at the C++ code implementation to figure out what to assert. You will simply replicate the developer's (or your own) bugs.
+- **Action**: You MUST read the feature's specification, markdown requirements, or header comments first. Ask yourself: *"What is the business rule?"* and write assertions that satisfy the specification, not the lines of code you see in the `.cpp`.
+
+### Protocol B: Non-Domain Mocking (Strict Mocking Policy)
+- **DO NOT** mock standard library classes, internal domain structures, simple utility functions, or pure mathematical functions.
+- **ONLY** mock external boundaries (e.g., DB drivers, hardware devices, third-party network SDKs, file-system drivers).
+- Use real domain objects in your Arrange phase.
+
+### Protocol C: Catch2 Assertion Commentary (No Assertion Roulette)
+- In Catch2, multiple consecutive `REQUIRE` or `CHECK` statements can fail without clear diagnostic output.
+- **Action**: You MUST use the Catch2 `INFO()` macro immediately preceding any assertion that is not completely self-explanatory to document the business rule being violated.
+
+```cpp
+// ❌ BAD: Assertion Roulette
+REQUIRE(response.status_code == 200);
+REQUIRE(response.body.empty() == false);
+
+// ✅ GOOD: Explained Assertions via INFO()
+INFO("The server must respond with a success status on a valid registration request.");
+REQUIRE(response.status_code == 200);
+
+INFO("The response body must contain the user session token.");
+REQUIRE(response.body.empty() == false);
+```
+
+### Protocol D: Explained Boundary Magic Values
+- NEVER use unexplained raw literals or "magic numbers" (e.g., `42`, `"test_user"`, `1000`).
+- **Action**: Use descriptive local `constexpr` constants or comments to explain the significance of any value used to verify a boundary condition.
+
+```cpp
+// ✅ GOOD: Expressive boundary constants
+constexpr int EXCEEDS_MAX_RETRY_COUNT = 6;
+constexpr int NORMAL_RETRY_COUNT = 3;
+
+service.SetRetryLimit(5);
+REQUIRE(service.TryConnect(EXCEEDS_MAX_RETRY_COUNT) == false);
+```
+
+### Protocol E: Boundary-First Path Coverage
+- When asked to generate unit tests, write them in this order:
+  1. **Null/Empty/Zero** boundary paths
+  2. **Max/Negative/Malformed** error paths
+  3. **Happy path** behaviors
+
+### Protocol F: Mandatory Boundary Coverage Categories
+
+When identifying boundary inputs for a class under test, you MUST address all
+four of the following categories. A category that genuinely does not apply must
+be noted as **"N/A — [reason]"**; it cannot be left blank or silently skipped:
+
+1. **Null / Zero / Empty** — absent pointers, empty strings, zero numerics,
+   empty collections passed to methods that iterate or dereference them.
+
+2. **Max / Negative / Overflow** — values at and one beyond the maximum valid
+   range (e.g., an enum's `MaxValue` sentinel), negative numerics where the
+   API accepts signed types, and integers large enough to produce overflow in
+   any documented formula.
+
+3. **Malformed Input** — for any method that parses or deserializes external
+   data: an empty string, a non-parseable string, structurally valid input with
+   a mismatched root identifier, and input that is syntactically valid but
+   missing required fields.
+
+4. **Post-Mutation Aliasing** — for every `Clone()` method or `operator=()`
+   overload: after copying, mutate one field on the source and assert that the
+   corresponding field on the destination is unchanged. An equality-only check
+   does not prove a deep copy.
+
+### Protocol G: Deep Copy Test Template
+
+Every test that verifies `Clone()` or `operator=()` MUST follow this
+four-step structure. A test that only reaches step 3 is **incomplete** and
+must be extended:
+
+```cpp
+// ✅ GOOD: Full deep-copy verification
+SECTION("Clone produces an independent copy") {
+    MyObject source;
+    source.Name = "original";
+
+    MyObject dest;
+    source.Clone(dest);
+
+    INFO("Clone must copy the Name field.");
+    REQUIRE(dest.Name == "original");
+
+    // Independence step: mutating the source must not change the destination (proves a deep copy).
+    source.Name = "mutated";
+    INFO("Clone must be a deep copy; mutating source must not affect dest.");
+    REQUIRE(dest.Name == "original");
+}
+```
+
+---
+
+## 7. Agent Pre-flight Checklist
+
+Before completing a test-generation or test-refactoring task, you must
+explicitly self-verify every item in this checklist:
+
+- [ ] Is every test case structured as blank-line-separated Arrange/Act/Assert phases, **without** `// Arrange`/`// Act`/`// Assert` labels (intent conveyed by the case/`SECTION` name + `INFO()`; phase comments only where genuinely non-obvious)?
+- [ ] Are Catch2 `INFO()` macros used to prevent "Assertion Roulette" in multi-assertion tests?
+- [ ] Are all mock objects restricted to external boundary services (Trompeloeil used only where absolutely necessary)?
+- [ ] Are there any raw magic numbers used in assertions without descriptive constants/comments?
+- [ ] Are boundary paths (empty, null, overflow) tested before or alongside the happy paths?
+- [ ] Does the boundary input list address all four mandatory categories from Protocol F (Null/Zero/Empty, Max/Negative/Overflow, Malformed Input, Post-Mutation Aliasing)?
+- [ ] Does every `Clone()` or `operator=()` test include a post-mutation independence assertion per Protocol G?
+- [ ] Is every public method from the target header accounted for — either tested or explicitly justified as out of scope?
