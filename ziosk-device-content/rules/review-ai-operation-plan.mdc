@@ -1,0 +1,18 @@
+---
+description: Require user review and explicit approval of AI-generated plans before Ziosk operational changes.
+alwaysApply: false
+---
+
+# Review AI Operation Plan
+
+Before a mutation, perform only read-only discovery. Then show an AI-generated plan containing:
+
+1. Resolved device, source, destination, revision, and file paths.
+2. Numbered execution steps.
+3. Expected mutations and external effects.
+4. Assumptions, uncertainty, risks, verification, and rollback.
+5. This warning: “This plan is AI-generated and may be wrong. Review or modify the steps, then explicitly approve them.”
+
+Do not mutate until the user explicitly approves the displayed steps. Approval is invalid if paths, targets, scope, or assumptions change. Re-present the revised plan for approval.
+
+When a file list, diff, or commit message becomes known, show its exact content and obtain separate approval before using it.

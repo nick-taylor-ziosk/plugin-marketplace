@@ -1,0 +1,40 @@
+---
+description: Ziosk tablet, BOH, JetStream, and content-pipeline context. Apply when discussing Ziosk devices, content, layouts, or local content workflows.
+alwaysApply: false
+---
+
+# Ziosk Platform Context
+
+Ziosk provides at-table Android tablets for restaurant ordering, payment, games, and customer content.
+
+## System model
+
+- A tablet runs the Ziosk frontend and POS Service.
+- The POS Service polls the Back of House (BOH) POS Agent and broadcasts check updates to the frontend.
+- The BOH POS Agent bridges one restaurant POS integration.
+- JetStream is the third-party CMS. It delivers content and configuration to the tablet.
+
+## Content pipeline
+
+`LayoutComposer .layx` is authored source in SVN. LayoutComposer generates `Layout.xml` and `.fsp` artifacts. JetStream delivers generated artifacts to `/data/ziosk/content` on the tablet.
+
+Keep these areas distinct:
+
+- `/data/ziosk`: active tablet data.
+- `C:\system_depot\<entry>`: local device-content snapshot.
+- `C:\ReposForAI\svn\<project>`: source `.layx` working copy.
+- `C:\exports\<release>\Stingray`: generated-artifact working copy.
+
+Never treat deployed `Layout.xml` as the source `.layx`, and never run SVN commands against `C:\system_depot`.
+
+## Device content model
+
+- `content/` is the runtime content tree.
+- `settings/` contains active settings.
+- `jetstream/` is the CMS cache; `jetstream/files/` can be very large.
+- Named content and settings files can be symlinks into `jetstream/files/`.
+- `databases/`, `logs/`, `log_storage/`, `localData/`, and `csvFile/` may contain sensitive customer or operational data.
+
+## Local defaults
+
+Use `C:\system_depot`, `C:\system`, `C:\ReposForAI\svn`, and `C:\exports` as defaults only. Validate each path and allow an override.

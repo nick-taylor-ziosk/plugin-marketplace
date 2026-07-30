@@ -13,6 +13,26 @@
       "description": "Preserves durable context in project files before chat compaction or handoff."
     },
     {
+      "name": "ziosk-platform-context",
+      "source": "ziosk-platform-context",
+      "description": "Read-only Ziosk platform, content-pipeline, and local workflow context."
+    },
+    {
+      "name": "ziosk-device-content",
+      "source": "ziosk-device-content",
+      "description": "Targeted, review-gated Ziosk tablet content inspection and transfer."
+    },
+    {
+      "name": "ziosk-content-workflow",
+      "source": "ziosk-content-workflow",
+      "description": "Review-gated iterative device Layout.xml editing and test workflow."
+    },
+    {
+      "name": "ziosk-content-publishing",
+      "source": "ziosk-content-publishing",
+      "description": "Guarded SVN publication for Ziosk .layx source and generated layout artifacts."
+    },
+    {
       "name": "legacy-coverage",
       "source": "legacy-coverage",
       "description": "Coverage-driven unit-test generation for the legacy C++ codebase: turns branch-aware Cobertura coverage into ratified, non-tautological tests via a five-phase /cov-* pipeline."

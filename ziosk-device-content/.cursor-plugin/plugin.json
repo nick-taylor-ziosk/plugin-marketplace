@@ -1,0 +1,15 @@
+{
+  "name": "ziosk-device-content",
+  "version": "0.1.0",
+  "description": "Inspects and transfers explicitly requested Ziosk tablet content through targeted, review-gated ADB workflows.",
+  "author": {
+    "name": "Ziosk Frontend"
+  },
+  "keywords": [
+    "ziosk",
+    "android",
+    "adb",
+    "device-content",
+    "jetstream"
+  ]
+}

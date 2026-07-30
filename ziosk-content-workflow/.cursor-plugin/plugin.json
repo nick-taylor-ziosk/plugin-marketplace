@@ -1,0 +1,15 @@
+{
+  "name": "ziosk-content-workflow",
+  "version": "0.1.0",
+  "description": "Guides iterative, review-gated edits and testing of Ziosk device Layout.xml content before publication.",
+  "author": {
+    "name": "Ziosk Frontend"
+  },
+  "keywords": [
+    "ziosk",
+    "layout",
+    "layout.xml",
+    "device-testing",
+    "content"
+  ]
+}

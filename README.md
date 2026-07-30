@@ -35,6 +35,31 @@ After installing the Checkpoint plugin, invoke the skill from Agent chat:
 
 The references to `/resume`, `/summarize`, `/handoff`, and `/loop` are companion workflows and are not bundled with this plugin.
 
+### Ziosk Platform Context
+
+Read-only context for the Ziosk tablet, BOH, JetStream, device content, and layout publication pipeline. Install it alongside an operational Ziosk plugin to establish the common terminology and source-versus-generated artifact boundaries.
+
+### Ziosk Device Content
+
+Provides targeted inspection, pull, and push workflows for explicitly requested `/data/ziosk` content.
+
+It discovers the selected device and exact paths before proposing an AI-generated operation plan. The user can modify or explicitly approve that plan before any transfer runs. It does not infer a full-device mirror or transfer large or sensitive content by default.
+
+### Ziosk Content Workflow
+
+Guides iterative edits to a deployed `Layout.xml`, then stops when the user accepts the tested behavior for publication.
+
+It keeps device content separate from LayoutComposer `.layx` source, generated artifacts, and SVN working copies. Use it with Ziosk Device Content when an approved test requires a targeted transfer.
+
+### Ziosk Content Publishing
+
+Publishes a tested layout change through two guarded SVN commits:
+
+1. Update and commit the checked-out `.layx` source.
+2. After the user manually generates LayoutComposer output, validate, stage, review, and commit the approved generated artifacts with the same commit message.
+
+The user is prompted to review or modify every AI-generated operational plan. Exact diffs, file lists, and commit messages require separate approval. LayoutComposer, BuildTool, and customer-config publication remain manual or out of scope.
+
 ### Legacy Coverage
 
 Legacy Coverage turns branch-aware Cobertura coverage into ratified, non-tautological Catch2/Trompeloeil unit tests for the legacy C++ codebase, via a five-phase pipeline.

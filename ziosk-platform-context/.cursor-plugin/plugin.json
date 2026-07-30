@@ -1,0 +1,15 @@
+{
+  "name": "ziosk-platform-context",
+  "version": "0.1.0",
+  "description": "Read-only Ziosk platform and content-pipeline context for tablet, BOH, JetStream, device content, and local workflow terminology.",
+  "author": {
+    "name": "Ziosk Frontend"
+  },
+  "keywords": [
+    "ziosk",
+    "platform",
+    "content",
+    "jetstream",
+    "tablet"
+  ]
+}
