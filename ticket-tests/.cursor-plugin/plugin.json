@@ -1,0 +1,16 @@
+{
+  "name": "ticket-tests",
+  "description": "Repository-adaptive test generation for a Jira ticket or current work item: reconciles ticket intent with the branch diff via Atlassian MCP and a review-gated /ticket-tests workflow.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Ziosk Frontend"
+  },
+  "keywords": [
+    "testing",
+    "jira",
+    "unit-tests",
+    "acceptance-criteria",
+    "traceability",
+    "atlassian"
+  ]
+}

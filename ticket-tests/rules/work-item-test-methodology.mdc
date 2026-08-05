@@ -1,0 +1,112 @@
+---
+description: Methodology for reconciling a Jira/work-item's acceptance criteria against the current branch's implemented changes before writing tests — separates ticket authority from code evidence, classifies behavior, and gates test generation on review. Use whenever running the /ticket-tests workflow or authoring a work-item test plan/traceability report.
+alwaysApply: false
+---
+
+# Work-Item Test Methodology
+
+Governs the `/ticket-tests` workflow bundled in this plugin. The goal is a test suite that proves
+the **ticket's intended behavior is actually implemented** — not a suite that merely mirrors
+whatever the branch currently does.
+
+## Core principle
+
+Two independent sources exist, and neither is trusted alone:
+
+- **The ticket** (issue, parent, linked Confluence, attachments) states **intent** — what should
+  happen. Treat explicit acceptance criteria as **authoritative** by default; they represent an
+  owner decision already made. This is a deliberate contrast to legacy/backfill coverage work,
+  where no such owner statement exists yet.
+- **The branch diff** (production code changed since the merge-base) shows **what was built**.
+  Treat it as **evidence**, not as the source of assertions — reading the `.ts`/`.cpp`/`.cs` to
+  decide what to assert on reproduces the implementation's own bugs.
+
+A test is only written when both sides agree on the required behavior, or the ticket is
+explicit enough to stand alone. Anything else is a gap to surface, not to silently resolve.
+
+## Classification
+
+Every acceptance criterion / changed-behavior pairing gets exactly one status:
+
+- **RATIFIED** — an explicit acceptance criterion (or unambiguous ticket statement) with matching
+  implementation. → write a `[spec]` test; expected value comes from the ticket, never from the
+  code.
+- **IMPLEMENTATION-GAP** — the ticket requires behavior that the diff does not appear to
+  implement. → **no test**; surface it as a likely incomplete implementation, not a test-writing
+  problem.
+- **OBSERVED-ONLY** — the diff implements behavior with no corresponding acceptance criterion, and
+  it is plausibly intentional (e.g. an obvious necessary side effect). → may become a
+  `[characterization]` test only if the user opts to lock it; never presented as a requirement.
+- **CONFLICT** — the ticket and an authoritative linked source (parent story, Confluence spec)
+  disagree, or the diff contradicts the ticket. → **no test**; escalate to the user before
+  proceeding.
+- **OPEN** — the ticket is genuinely ambiguous about the required behavior (no confident reading).
+  → **no test**; ask a focused question.
+- **ALREADY-TESTED** — an existing test (anywhere in the repo, not just the changed files) already
+  asserts this exact behavior. → skip; do not duplicate.
+- **OUT-OF-SCOPE** — a changed line with no behavioral significance (formatting, renames, trivial
+  pass-through, generated code) or explicitly descoped by the user. → note once, move on.
+
+## Escalation litmus — any "yes" needs user review before writing a test
+
+1. **Conflict** — does the ticket disagree with a parent/spec/linked source, or with the diff?
+2. **Absence** — is the ticket asserting that something must *not* happen, and the diff's absence
+   of that behavior is only inferred, not explicit?
+3. **Stakes** — money / auth / PII / compliance / data-loss / a user-facing promise, where an
+   incorrect guess is expensive?
+4. **Under-specification** — does satisfying the criterion require a value, threshold, or edge
+   case the ticket never states?
+5. **Scope creep** — does the diff implement meaningfully more (or less) than the ticket describes?
+
+All "no" for a given criterion → confident enough to classify without asking; batch these for
+visibility but do not gate on them individually.
+
+## Status drives the test you may write
+
+- `RATIFIED` → `[spec]` test (a real requirement; expected value from the ticket).
+- `OBSERVED-ONLY`, user opts to lock it → `[characterization]` test, explicitly labeled (not a
+  requirement).
+- `IMPLEMENTATION-GAP` / `CONFLICT` / `OPEN` → no test yet; never invent the missing behavior or
+  guess the resolution.
+- `ALREADY-TESTED` / `OUT-OF-SCOPE` → no test; do not re-derive or duplicate.
+
+## Test-level selection
+
+A `RATIFIED` criterion is not automatically a unit test. Choose the **lowest stable level that
+actually proves the requirement**:
+
+- Pure domain/business logic reachable without a real dependency → unit test.
+- Behavior that only manifests through component wiring, DI, or rendering → component test.
+- A contract with a database, external service, or another module boundary → integration test.
+- A requirement stated as an observable user workflow → end-to-end/UI test.
+
+Forcing every criterion into a unit test produces mock-heavy tests that pass while the real
+requirement remains unproven.
+
+## Assertions: behavior, not implementation
+
+Prefer observable outcomes (return value, emitted event, persisted state, rendered output, wire
+request/response) over interaction/private-state assertions. Interaction verification is
+acceptable only when the collaboration *is* the external contract the ticket describes (e.g. "must
+call the audit-log service"), or as an explicitly labeled `[characterization]` test.
+
+## Workflow
+
+1. Load the ticket and its authoritative context (parent, linked Confluence, readable
+   attachments) before reading any application code.
+2. Inspect the merge-base diff as evidence of what changed, plus existing tests touching the
+   changed areas.
+3. Pair each acceptance criterion with diff evidence; classify per the statuses above.
+4. Apply the escalation litmus; batch confident classifications, ask only for genuine conflicts,
+   under-specification, or high-stakes ambiguity.
+5. Plan tests only for `RATIFIED` (and opted-in `OBSERVED-ONLY`) items, at the lowest proving test
+   level, boundary/error cases before happy path.
+6. Implement, run narrowly first, then the affected package/target.
+7. Report `IMPLEMENTATION-GAP`, `CONFLICT`, and `OPEN` items explicitly — these are the most
+   valuable output when they exist, since they mean the ticket is not actually done or not
+   actually understood yet.
+
+## Gut check for any classification
+
+"If this test fails, who is wrong — the ticket or the code?" If you cannot answer confidently
+from the loaded context, the item is `OPEN` or `CONFLICT`, not `RATIFIED`.

@@ -1,0 +1,142 @@
+---
+description: Framework-neutral standards for generating unit/component/integration tests from ratified ticket behavior. Enforces DAMP, AAA, observable assertions, boundary-first ordering, and seam-spike risk reduction, independent of the repository's test framework.
+alwaysApply: false
+---
+
+# Test Generation Standards (framework-neutral)
+
+You MUST strictly follow these standards when generating or modifying tests under the
+`/ticket-tests` workflow, regardless of language or test framework (Jest, Vitest, xUnit, Catch2,
+pytest, or otherwise). Detect the repository's actual framework, assertion library, and file
+conventions from existing tests before writing anything — never assume a specific stack.
+
+---
+
+## 1. Directives & Core Philosophy
+
+- **Rule Zero**: never write a test for behavior you do not have a ratified answer for (see
+  `work-item-test-methodology.mdc`). If a planned case turns out to be ambiguous once you sit down
+  to write it, stop and re-raise it rather than guessing.
+- **Scope**: test public/exported surfaces. Do not reach into private methods, unexported
+  internals, or framework internals directly — exercise them transitively through the public
+  entry point the ticket describes.
+
+---
+
+## 2. State Verification over Interaction Verification
+
+- **State verification (preferred)**: assert on return values, thrown/rejected errors, emitted
+  events, persisted state, rendered output, or an outbound request/response shape.
+- **Interaction verification (avoid)**: asserting that a mocked collaborator's method was called,
+  with what arguments, how many times.
+- **Rule**: only assert an interaction when the collaboration itself is the external contract the
+  ticket describes (e.g. "must publish an event", "must call the payment gateway with X"), or in
+  an explicitly labeled `[characterization]` test.
+
+---
+
+## 3. DAMP over DRY
+
+- Each test must be self-contained enough that a reader does not need to trace through a shared
+  base fixture or distant helper to understand the inputs and expected outcome.
+- Only share setup that is genuinely boilerplate (e.g. constructing a test client, a database
+  connection) and would add no understanding if inlined. Prefer local, explicit setup even at the
+  cost of minor duplication.
+
+---
+
+## 4. Structuring with Arrange-Act-Assert (AAA)
+
+Every test must be structured in three phases, separated by a blank line so they are visually
+distinct:
+
+1. **Arrange** — construct the system under test, its real collaborators, and input values.
+2. **Act** — invoke the one behavior under test. Keep this to as close to one line as possible.
+3. **Assert** — verify the observable outcome.
+
+Do not label phases with `// Arrange` / `// Act` / `// Assert` comments — a descriptive test name
+plus the blank-line separation already conveys structure. Add an inline comment only when a step
+is genuinely non-obvious, and make it explain *why*, not restate the phase.
+
+---
+
+## 5. Atomic Single-Behavior Tests
+
+Each test verifies exactly one logical rule or path. Do not lump multiple acceptance criteria or
+boundary cases into one test block — if it fails, the failure must immediately identify which
+behavior broke.
+
+---
+
+## 6. AI Generation Protocols
+
+### Protocol A: Ticket-First Derivation
+Do not read the implementation to decide what to assert. Read the ratified acceptance criterion
+(and cited ticket/spec text) and ask "what does the ticket require here?" — write the assertion
+against that, then use the implementation only to know how to invoke the entry point.
+
+### Protocol B: External-Boundary-Only Mocking
+Do not mock domain objects, internal modules, or pure functions. Only mock true external
+boundaries: network calls, databases, filesystem, third-party SDKs, clocks/timers, and
+non-deterministic sources. Use real domain objects everywhere else.
+
+### Protocol C: No Assertion Roulette
+When a test has multiple non-trivial assertions, give each a description (via the framework's
+message/description mechanism, or a preceding comment if none exists) so a failure immediately
+names the violated rule instead of just a line number.
+
+### Protocol D: Explained Boundary Values
+Never use unexplained raw literals in a boundary assertion. Use a named constant or a short
+comment stating why the value is significant (e.g. `MAX_RETRY_COUNT`, `EMPTY_CART_ITEM_COUNT`).
+
+### Protocol E: Boundary/Error-First Ordering
+Within a planned batch, order tests: (1) null/empty/zero, (2) max/negative/malformed/error paths,
+(3) happy path. The missing direction of a partial branch is usually the error side — do not
+assume a happy-path test transitively proves it.
+
+### Protocol F: Mandatory Boundary Categories
+For every ratified criterion touching an input, address all four categories below, or note
+**"N/A — [reason]"** if one genuinely does not apply:
+
+1. **Null / Zero / Empty** — absent/undefined values, empty strings/collections passed where
+   iteration or dereference happens.
+2. **Max / Negative / Overflow** — values at and one beyond a documented limit, negative numbers
+   where unsigned/positive is assumed, values large enough to overflow a documented formula.
+3. **Malformed Input** — for parsing/deserialization: empty string, non-parseable input,
+   structurally valid but wrong-shaped input, syntactically valid but missing required fields.
+4. **Post-Mutation Aliasing** — for any clone/copy/deep-equality-relevant operation: mutate the
+   source after copying and assert the copy is unaffected. Equality-only checks do not prove
+   independence.
+
+### Protocol G: Seam Spike Before the Batch
+Before writing a full planned batch, write and run **one** representative test first — the case
+that most exercises a new fixture, mock boundary, or test-harness assumption. Confirm it compiles
+and runs (pass or fail) before authoring the rest. This catches a broken harness assumption in one
+cycle instead of after the whole batch is written.
+
+### Protocol H: Failure Triage
+- **Setup/compilation/type error** → fix the test. This is the only kind of "make it pass"
+  allowed.
+- **A `[spec]` assertion fails against ratified behavior** → the implementation likely violates
+  the ticket. Do not weaken or rewrite the assertion to match current behavior. Report it as a
+  probable implementation gap or bug.
+- **A `[characterization]` assertion fails** → the captured "observed" value was wrong; correct it
+  to match reality, unless the actual behavior is surprising or looks undesirable — in that case
+  flag it to the user instead of silently locking it.
+
+---
+
+## 7. Pre-flight Checklist
+
+Before presenting a plan or considering implementation done, self-verify:
+
+- [ ] Every planned/written test traces to a `RATIFIED` (or explicitly opted-in `OBSERVED-ONLY`)
+      item, never to unreviewed code reading.
+- [ ] AAA phases are blank-line separated, without phase-label comments.
+- [ ] Mocks are limited to true external boundaries.
+- [ ] No unexplained magic numbers in assertions.
+- [ ] Boundary/error cases are ordered before or alongside the happy path.
+- [ ] All four Protocol F categories are addressed or explicitly marked N/A per criterion.
+- [ ] The seam spike ran (compiled/executed) before the rest of the batch was authored.
+- [ ] Every acceptance criterion in scope is either tested, explicitly deferred (`OPEN`), or
+      flagged as a gap/conflict — none silently dropped.

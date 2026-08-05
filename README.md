@@ -73,3 +73,27 @@ After installing the Legacy Coverage plugin, seed the findings tracker once per 
 ```text
 /cov-test
 ```
+
+### Ticket Tests
+
+Ticket Tests generates a review-gated test suite for a Jira ticket, story, or the current work
+item. It reconciles the ticket's acceptance criteria against the current branch's implemented
+changes — via Atlassian MCP and a git diff, not Cobertura coverage — so it complements Legacy
+Coverage rather than duplicating it: Legacy Coverage backfills uncovered legacy branches, Ticket
+Tests proves new/changed behavior on active work is actually implemented as intended.
+
+- `/ticket-tests <ISSUE-KEY>` (or `/ticket-tests` on a branch already tied to a ticket) is the
+  single entry point — a bundled skill runs the full workflow end to end.
+- Loads Jira/Confluence context directly through Atlassian MCP, with a pasted/`@`-referenced
+  fallback when MCP is unavailable; never depends on another plugin's context manager.
+- Stops for human review (🛑) at genuine clarifications (conflicts, under-specified or high-stakes
+  items only), plan approval, and any failing `[spec]` assertion.
+- Bundles two governing rules (`work-item-test-methodology.mdc`, `test-generation-standards.mdc`)
+  and a resumable per-ticket run-file template that is deleted once the final traceability report
+  is accepted.
+
+Invoke it from Agent chat:
+
+```text
+/ticket-tests
+```

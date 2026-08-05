@@ -36,6 +36,11 @@
       "name": "legacy-coverage",
       "source": "legacy-coverage",
       "description": "Coverage-driven unit-test generation for the legacy C++ codebase: turns branch-aware Cobertura coverage into ratified, non-tautological tests via a five-phase /cov-* pipeline."
+    },
+    {
+      "name": "ticket-tests",
+      "source": "ticket-tests",
+      "description": "Repository-adaptive test generation for a Jira ticket or current work item: reconciles ticket intent with the branch diff via Atlassian MCP and a review-gated /ticket-tests workflow."
     }
   ]
 }
