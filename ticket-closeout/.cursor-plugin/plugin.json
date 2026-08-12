@@ -1,0 +1,15 @@
+{
+  "name": "ticket-closeout",
+  "description": "Drafts a finished-ticket closeout (root cause, fix, unit tests, device verification, conclusion) from the branch and optional device evidence, then posts it as one review-gated Jira comment.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Ziosk Frontend"
+  },
+  "keywords": [
+    "jira",
+    "closeout",
+    "verification",
+    "root-cause",
+    "atlassian"
+  ]
+}

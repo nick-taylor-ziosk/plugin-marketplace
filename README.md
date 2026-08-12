@@ -97,3 +97,25 @@ Invoke it from Agent chat:
 ```text
 /ticket-tests
 ```
+
+### Ticket Closeout
+
+Ticket Closeout drafts a finished-ticket write-up (root cause, fix, unit tests, device
+verification, conclusion) from the current branch and optional device evidence, then posts it
+as one review-gated Jira comment. It complements Ticket Tests rather than duplicating it:
+Ticket Tests generates the tests; Ticket Closeout writes the engineer closeout after the work
+is done.
+
+- `/ticket-closeout <ISSUE-KEY>` (or `/ticket-closeout` on a branch already tied to a ticket)
+  is the single entry point — a bundled skill runs the full workflow end to end.
+- Loads Jira directly through Atlassian MCP, with a pasted-ticket fallback when MCP is
+  unavailable; never depends on zl3, Checkpoint, or another plugin's context manager.
+- Stops for human review (🛑) on the exact comment body; Jira is written only after an
+  explicit yes. A failed post leaves the approved markdown in chat to paste.
+- The durable artifact is the Jira comment. No tracking file is written into the product repo.
+
+Invoke it from Agent chat:
+
+```text
+/ticket-closeout
+```
