@@ -1,0 +1,711 @@
+{
+  "coverageInputs": {
+    "after": {
+      "buildId": "after-build",
+      "path": ".coverage-tmp/cobertura.after.xml",
+      "repositoryId": "REPO-MAIN",
+      "sha256": "5fc8399ec9575c7948bb79357a7a2de6fc260022cd9b2731c5b40f0bc6062395",
+      "sourceVersion": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    },
+    "baseline": {
+      "buildId": "baseline-build",
+      "path": ".coverage-tmp/cobertura.baseline.xml",
+      "repositoryId": "REPO-MAIN",
+      "sha256": "9f0ccdd0220b840cbcce1d4dff61f3f7fc8fa42553a83ffb1d87a41fd7b09a05",
+      "sourceVersion": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "coverageTargets": [
+    {
+      "branchKind": "decision",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectation": {
+        "after": {
+          "covered": 2,
+          "total": 2
+        },
+        "baseline": {
+          "covered": 1,
+          "total": 2
+        }
+      },
+      "id": "CT-DECISION",
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 10,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null
+    },
+    {
+      "branchKind": "error-handler",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectation": null,
+      "id": "CT-ERROR",
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 20,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null
+    },
+    {
+      "branchKind": "exception-edge",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectation": null,
+      "id": "CT-NOISE",
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 30,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null
+    },
+    {
+      "branchKind": "mixed",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectation": null,
+      "id": "CT-MIXED",
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 40,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": [
+        "decision",
+        "exception-edge"
+      ]
+    },
+    {
+      "branchKind": "unclassified",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectation": null,
+      "id": "CT-UNCLASSIFIED",
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null
+    },
+    {
+      "branchKind": "boilerplate",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectation": null,
+      "id": "CT-BOILER",
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 60,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null
+    }
+  ],
+  "evidence": [
+    {
+      "citation": {
+        "file": "src/Widget.cs",
+        "line": 10,
+        "repositoryId": "REPO-MAIN",
+        "type": "repository"
+      },
+      "id": "EVD-SOURCE",
+      "kind": "source",
+      "summary": "The aggregate source lines."
+    },
+    {
+      "citation": {
+        "type": "record",
+        "value": "approval-record-1"
+      },
+      "id": "EVD-APPROVAL",
+      "kind": "ratification",
+      "summary": "The plan was explicitly approved."
+    },
+    {
+      "citation": {
+        "command": "python -m unittest WidgetTests",
+        "exitCode": 0,
+        "type": "test-run"
+      },
+      "id": "EVD-RUN",
+      "kind": "test-run",
+      "summary": "The bound tests passed."
+    }
+  ],
+  "pathMappings": [
+    {
+      "coberturaPrefix": "build",
+      "id": "MAP-BUILD",
+      "repositoryId": "REPO-MAIN",
+      "repositoryPrefix": "src"
+    }
+  ],
+  "planApproval": {
+    "evidenceId": "EVD-APPROVAL",
+    "projectionSha256": "11a6dc109d6aa38bd27fa8b8af3cb2d0443ae37cc8af97732f8fde5b0e4e686d",
+    "testPlanSha256": "e39222a9587543814ba6f0ea73aed9ffb5072d02cadc0ad9f8ba4ee85b033180"
+  },
+  "repositories": [
+    {
+      "id": "REPO-MAIN",
+      "name": "main",
+      "workspaceRoot": "."
+    }
+  ],
+  "run": {
+    "branch": "feature/golden",
+    "id": "golden-run",
+    "source": {
+      "commitMatch": "matched",
+      "headCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "lineNumbersVerified": true,
+      "repositoryId": "REPO-MAIN"
+    },
+    "target": {
+      "name": "Golden Widget",
+      "slug": "GoldenWidget"
+    }
+  },
+  "scenarios": [
+    {
+      "answer": "Use the recorded result.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-MOVE-SPEC",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 1,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "RATIFIED",
+      "title": "Move Spec"
+    },
+    {
+      "answer": "Use the recorded result.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-MOVE-CHAR",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 2,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "CONFIRM-OBSERVED",
+      "title": "Move Char"
+    },
+    {
+      "answer": "Use the recorded result.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-LOCK",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 3,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "RATIFIED",
+      "title": "Lock"
+    },
+    {
+      "answer": "Use the recorded result.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-NOISE",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 4,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "RATIFIED",
+      "title": "Noise"
+    },
+    {
+      "answer": "Use the recorded result.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-MIXED",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 5,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "CONFIRM-OBSERVED",
+      "title": "Mixed"
+    },
+    {
+      "answer": "Use the recorded result.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-UNCLASSIFIED",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 6,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "RATIFIED",
+      "title": "Unclassified"
+    },
+    {
+      "answer": "Use the recorded result.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-BOILER",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 7,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "RATIFIED",
+      "title": "Boiler"
+    },
+    {
+      "answer": "Use the recorded result.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-SEAM",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 8,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "RATIFIED",
+      "title": "Seam"
+    },
+    {
+      "answer": null,
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-OPEN",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 9,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "OPEN",
+      "title": "Open"
+    },
+    {
+      "answer": null,
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-PROPOSED",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 10,
+      "proposedBehavior": "Adopt the proposed result.",
+      "question": "Which behavior should the test preserve?",
+      "status": "PROPOSED",
+      "title": "Proposed"
+    },
+    {
+      "answer": "Use the recorded result.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-BUG",
+      "observedBehavior": "The current implementation exposes this aggregate.",
+      "priority": 11,
+      "proposedBehavior": null,
+      "question": "Which behavior should the test preserve?",
+      "status": "BUG",
+      "title": "Bug"
+    }
+  ],
+  "schemaVersion": 1,
+  "scope": {
+    "repositoryId": "REPO-MAIN",
+    "root": "src"
+  },
+  "seams": [
+    {
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "id": "SEAM-ONLY",
+      "name": "Unavailable clock",
+      "requirement": "Control the clock deterministically.",
+      "resolution": "The current public surface owns the clock.",
+      "status": "blocked"
+    }
+  ],
+  "semanticOutcomes": [
+    {
+      "coverageTargetIds": [
+        "CT-DECISION"
+      ],
+      "defer": null,
+      "disposition": "MOVE",
+      "entryPoint": "Widget.Entry10",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": "[spec]",
+      "id": "OUT-MOVE-SPEC",
+      "outcome": "The line 10 outcome is observed.",
+      "predicate": "The line 10 predicate is evaluated.",
+      "scenarioId": "SCN-MOVE-SPEC",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 10,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-DECISION"
+      ],
+      "defer": null,
+      "disposition": "MOVE",
+      "entryPoint": "Widget.Entry10",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": "[characterization]",
+      "id": "OUT-MOVE-CHAR",
+      "outcome": "The line 10 outcome is observed.",
+      "predicate": "The line 10 predicate is evaluated.",
+      "scenarioId": "SCN-MOVE-CHAR",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 10,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-ERROR"
+      ],
+      "defer": null,
+      "disposition": "LOCK",
+      "entryPoint": "Widget.Entry20",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": "[spec]",
+      "id": "OUT-LOCK",
+      "outcome": "The line 20 outcome is observed.",
+      "predicate": "The line 20 predicate is evaluated.",
+      "scenarioId": "SCN-LOCK",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 20,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-NOISE"
+      ],
+      "defer": {
+        "detail": "Deferred as compiler-noise.",
+        "reason": "compiler-noise"
+      },
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry30",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": null,
+      "id": "OUT-NOISE",
+      "outcome": "The line 30 outcome is observed.",
+      "predicate": "The line 30 predicate is evaluated.",
+      "scenarioId": "SCN-NOISE",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 30,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-MIXED"
+      ],
+      "defer": {
+        "detail": "Deferred as compiler-noise.",
+        "reason": "compiler-noise"
+      },
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry40",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": null,
+      "id": "OUT-MIXED",
+      "outcome": "The line 40 outcome is observed.",
+      "predicate": "The line 40 predicate is evaluated.",
+      "scenarioId": "SCN-MIXED",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 40,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "defer": {
+        "detail": "Deferred as unreachable.",
+        "reason": "unreachable"
+      },
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": null,
+      "id": "OUT-UNCLASSIFIED",
+      "outcome": "The line 50 outcome is observed.",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-UNCLASSIFIED",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-BOILER"
+      ],
+      "defer": {
+        "detail": "Deferred as boilerplate.",
+        "reason": "boilerplate"
+      },
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry60",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": null,
+      "id": "OUT-BOILER",
+      "outcome": "The line 60 outcome is observed.",
+      "predicate": "The line 60 predicate is evaluated.",
+      "scenarioId": "SCN-BOILER",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 60,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "defer": {
+        "detail": "Deferred as seam.",
+        "reason": "seam"
+      },
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": null,
+      "id": "OUT-SEAM",
+      "outcome": "The line 50 outcome is observed.",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-SEAM",
+      "seamIds": [
+        "SEAM-ONLY"
+      ],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "defer": {
+        "detail": "Deferred as unanswered.",
+        "reason": "unanswered"
+      },
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": null,
+      "id": "OUT-OPEN",
+      "outcome": "The line 50 outcome is observed.",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-OPEN",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "defer": {
+        "detail": "Deferred as unanswered.",
+        "reason": "unanswered"
+      },
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": null,
+      "id": "OUT-PROPOSED",
+      "outcome": "The line 50 outcome is observed.",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-PROPOSED",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      }
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "defer": {
+        "detail": "Deferred as bug.",
+        "reason": "bug"
+      },
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": null,
+      "id": "OUT-BUG",
+      "outcome": "The line 50 outcome is observed.",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-BUG",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      }
+    }
+  ],
+  "tests": [
+    {
+      "actual": {
+        "file": "tests/WidgetTests.cs",
+        "name": "move-spec",
+        "repositoryId": "REPO-MAIN"
+      },
+      "execution": {
+        "evidenceIds": [
+          "EVD-RUN"
+        ],
+        "failureKind": null,
+        "status": "passed"
+      },
+      "id": "TST-MOVE-SPEC",
+      "label": "[spec]",
+      "planned": {
+        "file": "tests/WidgetTests.cs",
+        "name": "move-spec",
+        "repositoryId": "REPO-MAIN"
+      },
+      "semanticOutcomeIds": [
+        "OUT-MOVE-SPEC"
+      ]
+    },
+    {
+      "actual": {
+        "file": "tests/WidgetTests.cs",
+        "name": "move-char",
+        "repositoryId": "REPO-MAIN"
+      },
+      "execution": {
+        "evidenceIds": [
+          "EVD-RUN"
+        ],
+        "failureKind": null,
+        "status": "passed"
+      },
+      "id": "TST-MOVE-CHAR",
+      "label": "[characterization]",
+      "planned": {
+        "file": "tests/WidgetTests.cs",
+        "name": "move-char",
+        "repositoryId": "REPO-MAIN"
+      },
+      "semanticOutcomeIds": [
+        "OUT-MOVE-CHAR"
+      ]
+    },
+    {
+      "actual": {
+        "file": "tests/WidgetTests.cs",
+        "name": "lock",
+        "repositoryId": "REPO-MAIN"
+      },
+      "execution": {
+        "evidenceIds": [
+          "EVD-RUN"
+        ],
+        "failureKind": null,
+        "status": "passed"
+      },
+      "id": "TST-LOCK",
+      "label": "[spec]",
+      "planned": {
+        "file": "tests/WidgetTests.cs",
+        "name": "lock",
+        "repositoryId": "REPO-MAIN"
+      },
+      "semanticOutcomeIds": [
+        "OUT-LOCK"
+      ]
+    }
+  ],
+  "workflowPhase": "analysis"
+}

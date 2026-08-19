@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<coverage>
+  <packages>
+    <package name="mapping">
+      <classes>
+        <class name="PrefixBoundary" filename="builder/PrefixBoundary.cs">
+          <lines>
+            <line number="7" hits="1" branch="true" condition-coverage="50% (1/2)" />
+          </lines>
+        </class>
+        <class name="CaseSensitive" filename="Build/CaseSensitive.cs">
+          <lines>
+            <line number="8" hits="1" branch="true" condition-coverage="50% (1/2)" />
+          </lines>
+        </class>
+        <class name="Traversal" filename="build/../Traversal.cs">
+          <lines>
+            <line number="9" hits="1" branch="true" condition-coverage="50% (1/2)" />
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>

@@ -1,0 +1,778 @@
+{
+  "compilerNoise": {
+    "after": {
+      "branches": {
+        "covered": 1,
+        "percent": "25.00",
+        "total": 4
+      },
+      "diagnosticIds": [],
+      "status": "complete"
+    },
+    "baseline": {
+      "branches": {
+        "covered": 0,
+        "percent": "0.00",
+        "total": 4
+      },
+      "diagnosticIds": [],
+      "status": "complete"
+    },
+    "deferredOutcomeIds": [
+      "OUT-MIXED",
+      "OUT-NOISE"
+    ],
+    "mixedTargetIds": [
+      "CT-MIXED"
+    ],
+    "pureTargetIds": [
+      "CT-NOISE"
+    ]
+  },
+  "deferred": {
+    "byReason": {
+      "boilerplate": 1,
+      "bug": 1,
+      "compiler-noise": 2,
+      "seam": 1,
+      "unanswered": 2,
+      "unreachable": 1
+    },
+    "items": [
+      {
+        "outcomeId": "OUT-BOILER",
+        "reason": "boilerplate"
+      },
+      {
+        "outcomeId": "OUT-BUG",
+        "reason": "bug"
+      },
+      {
+        "outcomeId": "OUT-MIXED",
+        "reason": "compiler-noise"
+      },
+      {
+        "outcomeId": "OUT-NOISE",
+        "reason": "compiler-noise"
+      },
+      {
+        "outcomeId": "OUT-OPEN",
+        "reason": "unanswered"
+      },
+      {
+        "outcomeId": "OUT-PROPOSED",
+        "reason": "unanswered"
+      },
+      {
+        "outcomeId": "OUT-SEAM",
+        "reason": "seam"
+      },
+      {
+        "outcomeId": "OUT-UNCLASSIFIED",
+        "reason": "unreachable"
+      }
+    ],
+    "total": 8
+  },
+  "denominatorChanges": {
+    "addedContributors": [
+      {
+        "branchCovered": 0,
+        "branchTotal": 2,
+        "lineCovered": 0,
+        "lineTotal": 1,
+        "locator": {
+          "file": "src/Widget.cs",
+          "line": 80,
+          "repositoryId": "REPO-MAIN"
+        }
+      }
+    ],
+    "branchTotalDelta": 3,
+    "changedContributors": [
+      {
+        "after": {
+          "branchCovered": 2,
+          "branchTotal": 3,
+          "lineCovered": 1,
+          "lineTotal": 1
+        },
+        "baseline": {
+          "branchCovered": 1,
+          "branchTotal": 2,
+          "lineCovered": 1,
+          "lineTotal": 1
+        },
+        "locator": {
+          "file": "src/Widget.cs",
+          "line": 90,
+          "repositoryId": "REPO-MAIN"
+        }
+      }
+    ],
+    "diagnosticIds": [],
+    "lineTotalDelta": 0,
+    "removedContributors": [
+      {
+        "branchCovered": 0,
+        "branchTotal": 0,
+        "lineCovered": 0,
+        "lineTotal": 1,
+        "locator": {
+          "file": "src/Widget.cs",
+          "line": 70,
+          "repositoryId": "REPO-MAIN"
+        }
+      }
+    ],
+    "status": "complete"
+  },
+  "diagnostics": [],
+  "inputs": {
+    "after": {
+      "actualSha256": "5fc8399ec9575c7948bb79357a7a2de6fc260022cd9b2731c5b40f0bc6062395",
+      "digestMatches": true,
+      "expectedSha256": "5fc8399ec9575c7948bb79357a7a2de6fc260022cd9b2731c5b40f0bc6062395",
+      "path": ".coverage-tmp/cobertura.after.xml"
+    },
+    "baseline": {
+      "actualSha256": "9f0ccdd0220b840cbcce1d4dff61f3f7fc8fa42553a83ffb1d87a41fd7b09a05",
+      "digestMatches": true,
+      "expectedSha256": "9f0ccdd0220b840cbcce1d4dff61f3f7fc8fa42553a83ffb1d87a41fd7b09a05",
+      "path": ".coverage-tmp/cobertura.baseline.xml"
+    }
+  },
+  "manifest": {
+    "path": ".coverage-tmp/GoldenWidget.traceability.v1.json",
+    "schemaVersion": 1,
+    "sha256": "75dac2cc8c95658d4bdd3d654e773e8d3b89b28c2fab61e93c89a3b0105d7217"
+  },
+  "rates": {
+    "addressable": {
+      "after": {
+        "branches": {
+          "covered": 4,
+          "percent": "100.00",
+          "total": 4
+        },
+        "diagnosticIds": [],
+        "status": "complete"
+      },
+      "baseline": {
+        "branches": {
+          "covered": 2,
+          "percent": "50.00",
+          "total": 4
+        },
+        "diagnosticIds": [],
+        "status": "complete"
+      },
+      "excludedMixedTargetIds": [
+        "CT-MIXED"
+      ],
+      "excludedUnclassifiedTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "includedTargetIds": [
+        "CT-DECISION",
+        "CT-ERROR"
+      ]
+    },
+    "raw": {
+      "after": {
+        "branches": {
+          "covered": 12,
+          "percent": "60.00",
+          "total": 20
+        },
+        "diagnosticIds": [],
+        "lines": {
+          "covered": 8,
+          "percent": "88.89",
+          "total": 9
+        },
+        "status": "complete"
+      },
+      "baseline": {
+        "branches": {
+          "covered": 7,
+          "percent": "41.18",
+          "total": 17
+        },
+        "diagnosticIds": [],
+        "lines": {
+          "covered": 6,
+          "percent": "66.67",
+          "total": 9
+        },
+        "status": "complete"
+      }
+    }
+  },
+  "runId": "golden-run",
+  "schemaVersion": 1,
+  "semanticOutcomes": [
+    {
+      "coverageTargetIds": [
+        "CT-BOILER"
+      ],
+      "coverageVerdict": "NOT_APPLICABLE",
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry60",
+      "expectedTestLabel": null,
+      "outcome": "The line 60 outcome is observed.",
+      "outcomeId": "OUT-BOILER",
+      "predicate": "The line 60 predicate is evaluated.",
+      "scenarioId": "SCN-BOILER",
+      "scenarioStatus": "RATIFIED",
+      "semanticVerification": "unverified",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 60,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": []
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "coverageVerdict": "NOT_APPLICABLE",
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "expectedTestLabel": null,
+      "outcome": "The line 50 outcome is observed.",
+      "outcomeId": "OUT-BUG",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-BUG",
+      "scenarioStatus": "BUG",
+      "semanticVerification": "unverified",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": []
+    },
+    {
+      "coverageTargetIds": [
+        "CT-ERROR"
+      ],
+      "coverageVerdict": "NOT_APPLICABLE",
+      "disposition": "LOCK",
+      "entryPoint": "Widget.Entry20",
+      "expectedTestLabel": "[spec]",
+      "outcome": "The line 20 outcome is observed.",
+      "outcomeId": "OUT-LOCK",
+      "predicate": "The line 20 predicate is evaluated.",
+      "scenarioId": "SCN-LOCK",
+      "scenarioStatus": "RATIFIED",
+      "semanticVerification": "bound-and-passed",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 20,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": [
+        "TST-LOCK"
+      ]
+    },
+    {
+      "coverageTargetIds": [
+        "CT-MIXED"
+      ],
+      "coverageVerdict": "NOT_APPLICABLE",
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry40",
+      "expectedTestLabel": null,
+      "outcome": "The line 40 outcome is observed.",
+      "outcomeId": "OUT-MIXED",
+      "predicate": "The line 40 predicate is evaluated.",
+      "scenarioId": "SCN-MIXED",
+      "scenarioStatus": "CONFIRM-OBSERVED",
+      "semanticVerification": "unverified",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 40,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": []
+    },
+    {
+      "coverageTargetIds": [
+        "CT-DECISION"
+      ],
+      "coverageVerdict": "MET",
+      "disposition": "MOVE",
+      "entryPoint": "Widget.Entry10",
+      "expectedTestLabel": "[characterization]",
+      "outcome": "The line 10 outcome is observed.",
+      "outcomeId": "OUT-MOVE-CHAR",
+      "predicate": "The line 10 predicate is evaluated.",
+      "scenarioId": "SCN-MOVE-CHAR",
+      "scenarioStatus": "CONFIRM-OBSERVED",
+      "semanticVerification": "bound-and-passed",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 10,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": [
+        "TST-MOVE-CHAR"
+      ]
+    },
+    {
+      "coverageTargetIds": [
+        "CT-DECISION"
+      ],
+      "coverageVerdict": "MET",
+      "disposition": "MOVE",
+      "entryPoint": "Widget.Entry10",
+      "expectedTestLabel": "[spec]",
+      "outcome": "The line 10 outcome is observed.",
+      "outcomeId": "OUT-MOVE-SPEC",
+      "predicate": "The line 10 predicate is evaluated.",
+      "scenarioId": "SCN-MOVE-SPEC",
+      "scenarioStatus": "RATIFIED",
+      "semanticVerification": "bound-and-passed",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 10,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": [
+        "TST-MOVE-SPEC"
+      ]
+    },
+    {
+      "coverageTargetIds": [
+        "CT-NOISE"
+      ],
+      "coverageVerdict": "NOT_APPLICABLE",
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry30",
+      "expectedTestLabel": null,
+      "outcome": "The line 30 outcome is observed.",
+      "outcomeId": "OUT-NOISE",
+      "predicate": "The line 30 predicate is evaluated.",
+      "scenarioId": "SCN-NOISE",
+      "scenarioStatus": "RATIFIED",
+      "semanticVerification": "unverified",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 30,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": []
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "coverageVerdict": "NOT_APPLICABLE",
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "expectedTestLabel": null,
+      "outcome": "The line 50 outcome is observed.",
+      "outcomeId": "OUT-OPEN",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-OPEN",
+      "scenarioStatus": "OPEN",
+      "semanticVerification": "unverified",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": []
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "coverageVerdict": "NOT_APPLICABLE",
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "expectedTestLabel": null,
+      "outcome": "The line 50 outcome is observed.",
+      "outcomeId": "OUT-PROPOSED",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-PROPOSED",
+      "scenarioStatus": "PROPOSED",
+      "semanticVerification": "unverified",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": []
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "coverageVerdict": "NOT_APPLICABLE",
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "expectedTestLabel": null,
+      "outcome": "The line 50 outcome is observed.",
+      "outcomeId": "OUT-SEAM",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-SEAM",
+      "scenarioStatus": "RATIFIED",
+      "semanticVerification": "unverified",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": []
+    },
+    {
+      "coverageTargetIds": [
+        "CT-UNCLASSIFIED"
+      ],
+      "coverageVerdict": "NOT_APPLICABLE",
+      "disposition": "DEFER",
+      "entryPoint": "Widget.Entry50",
+      "expectedTestLabel": null,
+      "outcome": "The line 50 outcome is observed.",
+      "outcomeId": "OUT-UNCLASSIFIED",
+      "predicate": "The line 50 predicate is evaluated.",
+      "scenarioId": "SCN-UNCLASSIFIED",
+      "scenarioStatus": "RATIFIED",
+      "semanticVerification": "unverified",
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      },
+      "testIds": []
+    }
+  ],
+  "sourceVerification": {
+    "commitMatch": "matched",
+    "lineNumbersVerified": true
+  },
+  "summary": {
+    "coverageTargets": {
+      "inconclusive": 0,
+      "met": 1,
+      "notApplicable": 5,
+      "notMet": 0,
+      "total": 6
+    },
+    "coverageVerdict": "MET",
+    "semanticOutcomes": {
+      "boundAndPassed": 3,
+      "boundFailed": 0,
+      "total": 11,
+      "unverified": 8
+    }
+  },
+  "targets": [
+    {
+      "after": {
+        "covered": 2,
+        "diagnosticIds": [],
+        "hits": 2,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "100% (2/2)",
+        "status": "matched",
+        "total": 2
+      },
+      "baseline": {
+        "covered": 2,
+        "diagnosticIds": [],
+        "hits": 1,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "100% (2/2)",
+        "status": "matched",
+        "total": 2
+      },
+      "branchKind": "boilerplate",
+      "coverageVerdict": "NOT_APPLICABLE",
+      "delta": {
+        "covered": 0,
+        "hits": 1,
+        "total": 0
+      },
+      "diagnosticIds": [],
+      "dispositions": [
+        "DEFER"
+      ],
+      "expected": null,
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 60,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null,
+      "outcomeIds": [
+        "OUT-BOILER"
+      ],
+      "targetId": "CT-BOILER"
+    },
+    {
+      "after": {
+        "covered": 2,
+        "diagnosticIds": [],
+        "hits": 2,
+        "nestedConditions": [
+          {
+            "coverage": "100%",
+            "number": "0",
+            "type": "jump-true"
+          },
+          {
+            "coverage": "100%",
+            "number": "1",
+            "type": "jump-false"
+          }
+        ],
+        "occurrences": 1,
+        "rawConditionCoverage": "100% (2/2)",
+        "status": "matched",
+        "total": 2
+      },
+      "baseline": {
+        "covered": 1,
+        "diagnosticIds": [],
+        "hits": 1,
+        "nestedConditions": [
+          {
+            "coverage": "0%",
+            "number": "0",
+            "type": "jump-true"
+          },
+          {
+            "coverage": "100%",
+            "number": "1",
+            "type": "jump-false"
+          }
+        ],
+        "occurrences": 1,
+        "rawConditionCoverage": "50% (1/2)",
+        "status": "matched",
+        "total": 2
+      },
+      "branchKind": "decision",
+      "coverageVerdict": "MET",
+      "delta": {
+        "covered": 1,
+        "hits": 1,
+        "total": 0
+      },
+      "diagnosticIds": [],
+      "dispositions": [
+        "MOVE"
+      ],
+      "expected": {
+        "after": {
+          "covered": 2,
+          "total": 2
+        },
+        "baseline": {
+          "covered": 1,
+          "total": 2
+        }
+      },
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 10,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null,
+      "outcomeIds": [
+        "OUT-MOVE-CHAR",
+        "OUT-MOVE-SPEC"
+      ],
+      "targetId": "CT-DECISION"
+    },
+    {
+      "after": {
+        "covered": 2,
+        "diagnosticIds": [],
+        "hits": 3,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "100% (2/2)",
+        "status": "matched",
+        "total": 2
+      },
+      "baseline": {
+        "covered": 1,
+        "diagnosticIds": [],
+        "hits": 2,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "50% (1/2)",
+        "status": "matched",
+        "total": 2
+      },
+      "branchKind": "error-handler",
+      "coverageVerdict": "NOT_APPLICABLE",
+      "delta": {
+        "covered": 1,
+        "hits": 1,
+        "total": 0
+      },
+      "diagnosticIds": [],
+      "dispositions": [
+        "LOCK"
+      ],
+      "expected": null,
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 20,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null,
+      "outcomeIds": [
+        "OUT-LOCK"
+      ],
+      "targetId": "CT-ERROR"
+    },
+    {
+      "after": {
+        "covered": 2,
+        "diagnosticIds": [],
+        "hits": 2,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "66.7% (2/3)",
+        "status": "matched",
+        "total": 3
+      },
+      "baseline": {
+        "covered": 1,
+        "diagnosticIds": [],
+        "hits": 1,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "33% (1/3)",
+        "status": "matched",
+        "total": 3
+      },
+      "branchKind": "mixed",
+      "coverageVerdict": "NOT_APPLICABLE",
+      "delta": {
+        "covered": 1,
+        "hits": 1,
+        "total": 0
+      },
+      "diagnosticIds": [],
+      "dispositions": [
+        "DEFER"
+      ],
+      "expected": null,
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 40,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": [
+        "decision",
+        "exception-edge"
+      ],
+      "outcomeIds": [
+        "OUT-MIXED"
+      ],
+      "targetId": "CT-MIXED"
+    },
+    {
+      "after": {
+        "covered": 1,
+        "diagnosticIds": [],
+        "hits": 1,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "25.4% (1/4)",
+        "status": "matched",
+        "total": 4
+      },
+      "baseline": {
+        "covered": 0,
+        "diagnosticIds": [],
+        "hits": 0,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "0% (0/4)",
+        "status": "matched",
+        "total": 4
+      },
+      "branchKind": "exception-edge",
+      "coverageVerdict": "NOT_APPLICABLE",
+      "delta": {
+        "covered": 1,
+        "hits": 1,
+        "total": 0
+      },
+      "diagnosticIds": [],
+      "dispositions": [
+        "DEFER"
+      ],
+      "expected": null,
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 30,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null,
+      "outcomeIds": [
+        "OUT-NOISE"
+      ],
+      "targetId": "CT-NOISE"
+    },
+    {
+      "after": {
+        "covered": 1,
+        "diagnosticIds": [],
+        "hits": 1,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "50% (1/2)",
+        "status": "matched",
+        "total": 2
+      },
+      "baseline": {
+        "covered": 1,
+        "diagnosticIds": [],
+        "hits": 1,
+        "nestedConditions": [],
+        "occurrences": 1,
+        "rawConditionCoverage": "50% (1/2)",
+        "status": "matched",
+        "total": 2
+      },
+      "branchKind": "unclassified",
+      "coverageVerdict": "NOT_APPLICABLE",
+      "delta": {
+        "covered": 0,
+        "hits": 0,
+        "total": 0
+      },
+      "diagnosticIds": [],
+      "dispositions": [
+        "DEFER"
+      ],
+      "expected": null,
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 50,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null,
+      "outcomeIds": [
+        "OUT-BUG",
+        "OUT-OPEN",
+        "OUT-PROPOSED",
+        "OUT-SEAM",
+        "OUT-UNCLASSIFIED"
+      ],
+      "targetId": "CT-UNCLASSIFIED"
+    }
+  ]
+}

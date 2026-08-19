@@ -1,76 +1,140 @@
 # Legacy Coverage
 
-A five-phase, coverage-driven unit-test generation workflow for the legacy C++ codebase (Catch2 +
-Trompeloeil). It turns **branch-aware Cobertura coverage** into **high-quality, non-tautological
-unit tests** — the goal is never coverage for its own sake, but testing real, ratified behavior
-and catching bugs in the process.
+Legacy Coverage 0.2.0 is a five-phase, coverage-driven unit-test workflow for the legacy C++
+codebase (Catch2 + Trompeloeil). It combines human-ratified behavior with a versioned traceability
+manifest and deterministic Cobertura analysis. The goal is not coverage for its own sake; it is to
+lock real behavior, expose bugs, and make every coverage claim auditable.
 
 ## What's bundled
 
-- **Commands** (`commands/`) — the `/cov-*` pipeline:
-  - `/cov-test` — orchestrator; read this first, confirm the target folder, then run the phases below in order.
-  - `/cov-1-pull` — pull branch-aware Cobertura coverage from Azure DevOps.
-  - `/cov-2-scenarios-qa` — mine uncovered logic into a normative questionnaire; stops for human ratification. 🛑
-  - `/cov-3-plan` — turn ratified answers into a concrete test plan with a seam spike. 🛑
-  - `/cov-4-implement` — implement, build, and run the approved plan as Catch2/Trompeloeil tests. 🛑
-  - `/cov-5-diff` — re-run ADO coverage, diff against the baseline, and refine.
-- **Rules** (`rules/`) — governing standards the commands rely on:
-  - `spec-sheet-methodology.mdc` — separates code-evidence from owner-ratified spec; defines the
-    `OPEN`/`PROPOSED`/`CONFIRM-OBSERVED`/`RATIFIED`/`BUG` status vocabulary.
-  - `test-generation-standards.mdc` — Catch2/Trompeloeil conventions: AAA structure, DAMP, state-
-    over-interaction, boundary categories, and other anti-pitfall protocols.
-- **`coverage-findings.template.md`** — a clean template for the persistent findings tracker the
-  workflow reads/writes across runs (see Setup below).
+- **Commands** (`commands/`) — `/cov-test` orchestrates:
+  - `/cov-1-pull` — acquire the baseline, enforce commit-match handling, initialize the manifest.
+  - `/cov-2-scenarios-qa` — mine/classify into the manifest and render the questionnaire. 🛑
+  - `/cov-3-plan` — author a rich plan with canonical marker blocks and bind approval digests. 🛑
+  - `/cov-4-implement` — prevalidate, implement the approved tests, and record execution evidence. 🛑
+  - `/cov-5-diff` — bind after coverage, generate/validate analysis, refine, and clean up. 🛑
+- **Rules** (`rules/`) — spec authority/ratification and Catch2/Trompeloeil test-generation
+  standards.
+- **Traceability CLI** (`scripts/covtrace.py`) — dependency-free, installed-layout-safe Python
+  entry point for manifest validation, deterministic rendering, marker validation, approval
+  digests, and exact Cobertura analysis.
+- **Published schemas** (`schemas/*.v1.schema.json`) — v1 interchange shapes for manifests and
+  analyses.
+- **Contract documentation** (`docs/TRACEABILITY.md`) — cross-record invariants, path mapping,
+  phase profiles, exact-count verdict rules, and deterministic serialization.
+- **`coverage-findings.template.md`** — template for persistent, self-contained findings that
+  survive run cleanup.
 
 ## Prerequisites
 
-This workflow is specific to the legacy C++ codebase's toolchain:
+- Python 3.10 or newer. Use `python`; on Windows use `py -3` when `python` is unavailable or not
+  Python 3.10+. On macOS/Linux, `python3` is also suitable.
+- Azure DevOps MCP (`user-azure-devops`) for build/artifact discovery and the ADO REST API for
+  artifact download.
+- An opt-in, branch-aware Cobertura pipeline.
+- The existing Catch2/Trompeloeil test tree and CMake targets.
 
-- Azure DevOps MCP (`user-azure-devops`) for build/artifact discovery, plus the ADO REST API for
-  artifact download (see `/cov-1-pull` for the exact auth and endpoint details).
-- A Cobertura-producing coverage pipeline (branch-aware, opt-in coverage).
-- The project's existing Catch2/Trompeloeil unit-test tree and CMake test targets.
+The traceability tooling uses only the Python standard library.
 
-## Setup
+## Installed/cache-aware setup
 
-`/cov-test` (and `/cov-1-pull`, if invoked directly) automatically seed the persistent findings
-tracker the first time you run the workflow in a workspace: if `.cursor/coverage/coverage-findings.md`
-doesn't exist yet, it's copied verbatim from this plugin's bundled `coverage-findings.template.md`.
-An existing tracker is never overwritten. No manual step is required in the common case.
+The `/cov-*` commands resolve both the CLI and findings template from the installed
+`legacy-coverage` plugin root. In a marketplace checkout that root is this folder. Installed
+plugins are cached outside the open workspace under a revision directory. If direct lookup fails,
+search for candidate plugin manifests at:
 
-If the automatic seeding ever can't locate the bundled template (e.g. an unusual install layout),
-copy it yourself:
+- macOS/Linux: `~/.cursor/plugins/cache/*/legacy-coverage/*/.cursor-plugin/plugin.json`
+- Windows:
+  `%USERPROFILE%\.cursor\plugins\cache\*\legacy-coverage\*\.cursor-plugin\plugin.json`
+
+The candidate root is the parent of `.cursor-plugin`. Use the root whose manifest is version
+`0.2.0` and that also contains `scripts/covtrace.py`, the invoked command, and
+`coverage-findings.template.md`. This plugin-name/revision shape avoids accidentally selecting a
+nested marketplace copy bundled under another plugin. Do not choose an arbitrary stale cache entry
+when multiple candidates remain. Invoke the resolved script by absolute path and pass `--workspace`
+for the target repository:
+
+```text
+<PYTHON> <absolute-plugin-root>/scripts/covtrace.py --version
+<PYTHON> <absolute-plugin-root>/scripts/covtrace.py --workspace "<workspace>" <command> ...
+```
+
+The commands automatically seed `.cursor/coverage/coverage-findings.md` from the same plugin root
+when the tracker is absent. They never overwrite an existing tracker. If automatic discovery fails,
+stop rather than fabricating the template or continuing without covtrace.
+
+For a raw marketplace checkout, the manual findings setup is:
 
 ```powershell
 New-Item -ItemType Directory -Force .cursor/coverage | Out-Null
 Copy-Item legacy-coverage/coverage-findings.template.md .cursor/coverage/coverage-findings.md
 ```
 
-The `/cov-*` commands read and write `.cursor/coverage/coverage-findings.md` directly, so it must
-exist at that path in the workspace you run the workflow against.
+## Usage and lifecycle
 
-## Usage
-
-Invoke the orchestrator from Agent chat and follow its phase table:
+Invoke the orchestrator in Agent chat:
 
 ```text
 /cov-test
 ```
 
-Confirm the target folder (a sub-module, not a whole top-level module) and branch, then run
-`/cov-1-pull` → `/cov-2-scenarios-qa` → `/cov-3-plan` → `/cov-4-implement` → `/cov-5-diff` in
-order. Phases marked 🛑 stop for human review before continuing.
+Confirm a narrow target folder and stable target slug, then run the phases in order. Human review
+is mandatory for scenario ratification, plan approval, failing `[spec]` assertions, and final
+cleanup.
+
+One accepted run uses:
+
+- `.coverage-tmp/cobertura.baseline.xml`
+- `.coverage-tmp/<Target>.traceability.v1.json` — editable machine authority
+- `.coverage-tmp/<Target>.scenarios-qa.md` — generated read-only view
+- `.coverage-tmp/<Target>.testplan.md` — human-authored narrative with validated marker blocks
+- `.coverage-tmp/cobertura.after.xml`
+- `.coverage-tmp/<Target>.coverage-analysis.v1.json` — generated machine authority
+- `.coverage-tmp/<Target>.diff.md` — generated read-only view
+
+The manifest progresses through `baseline` → `scenarios` → `plan` → `implementation` → `analysis`.
+Every transition is runtime-validated. Plan-relevant changes invalidate approval and return through
+the plan gate; hashes never replace explicit approval. Temporary artifacts are deleted only after
+durable findings are promoted and the user accepts the result.
+
+## Authority and coverage limits
+
+The JSON Schemas are published interchange contracts. The stdlib validator is runtime authority for
+schema-equivalent, referential, phase, digest-binding, marker, and approval invariants. Structural
+validity does not prove that a human/agent classification or expected behavior is true.
+
+The analyzer:
+
+- inventories only unique class-level `<lines>` records, never duplicated method projections;
+- reads exact covered/total integers from the parent `condition-coverage` value;
+- maps paths only through declared segment-boundary prefixes;
+- counts a physical target once even when several outcomes/tests share it;
+- requires an exact frozen `MOVE` count—under- and overshoot are both `NOT_MET`;
+- reports digest/source/mapping/duplicate/denominator uncertainty as `INCONCLUSIVE`;
+- keeps coverage verdicts separate from phase-4 semantic execution evidence.
+
+Cobertura aggregates do **not** reveal true/false directions, compiler-edge identity, or which test
+or semantic outcome caused movement. Percentages and nested condition attributes are diagnostic,
+not attribution evidence. Raw and addressable rates remain context around exact target verdicts.
+
+## Development verification
+
+From the marketplace repository root:
+
+```powershell
+python -m unittest discover -s legacy-coverage/tests -v
+```
+
+On Windows, use `py -3 -m unittest discover -s legacy-coverage/tests -v` when needed. Golden
+determinism and full end-to-end CLI verification belong to the dedicated test phase.
 
 ## Non-negotiable guardrails
 
-1. **Logic only** — target uncovered branches/decision logic; skip serialization, trivial
-   getters/setters/ctors, logging, and generated code.
-2. **Spec-first, not code-first** — assertions come from ratified expected behavior, never from
-   reading the `.cpp`.
-3. **Public surface only** — exercise private/internal logic transitively.
-4. **Failures are signal** — a genuine `[spec]` assertion failure is a probable code bug; never
-   edit a test to make it pass.
-5. **Temp is temp** — intermediate artifacts live in `.coverage-tmp/` and are deleted once a run is
-   accepted.
-6. **Ratified behavior persists** — via existing `[spec]`/`[characterization]` tests and
-   `.cursor/coverage/coverage-findings.md`, so later runs never re-derive what a prior run already settled.
+1. Target real decision/error-handler logic; classify or defer boilerplate/compiler noise honestly.
+2. Derive assertions from ratified behavior, never implementation alone.
+3. Test through public surfaces.
+4. Never weaken a failing `[spec]` assertion to match code.
+5. Treat generated scenario/diff Markdown as read-only and validate every test-plan marker.
+6. Preserve unresolved, bug, seam, unreachable, and tooling findings in
+   `.cursor/coverage/coverage-findings.md` without ephemeral manifest IDs.
+7. Never commit `.coverage-tmp/`; remove it only after accepted cleanup.

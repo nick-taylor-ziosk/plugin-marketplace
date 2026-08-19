@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<coverage>
+  <packages>
+    <package name="duplicates">
+      <classes>
+        <class name="DuplicateA" filename="build/Duplicate.cs">
+          <lines>
+            <line number="7" hits="1" branch="true" condition-coverage="50% (1/2)" />
+          </lines>
+        </class>
+        <class name="DuplicateB" filename="build/Duplicate.cs">
+          <lines>
+            <line number="7" hits="2" branch="true" condition-coverage="100% (2/2)" />
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>

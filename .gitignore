@@ -1,1 +1,3 @@
 .agent-notes/
+__pycache__/
+*.py[cod]

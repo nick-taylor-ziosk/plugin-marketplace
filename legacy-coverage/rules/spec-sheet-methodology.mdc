@@ -7,10 +7,21 @@ alwaysApply: false
 
 When building a behavioral spec sheet (to drive unit tests), follow this. This rule
 is operationalized step-by-step by the `.cursor/commands/cov-*` workflow (see
-`/cov-test` for the orchestrator).
+`/cov-test` for the orchestrator). That workflow stores decisions in
+`.coverage-tmp/<Target>.traceability.v1.json`; generated scenario/diff Markdown is a read-only
+review view.
 
 ## Core principle
 Code produces only **descriptive** statements ("what the code does"). A spec is **normative** ("what it should do"). Deriving a spec from code and testing it = a tautology (a change-detector, not a spec). Read code as **evidence**, but treat findings as **candidates** that an owner must **ratify** before they become spec.
+
+Machine validation does not change that authority boundary. A valid traceability manifest proves
+that IDs, references, status/disposition combinations, input bindings, and approval hashes are
+internally consistent. It does **not** prove that an agent-authored predicate, outcome, branch kind,
+expected behavior, or seam classification is true.
+
+For `/cov-*`, edit the manifest and regenerate `<Target>.scenarios-qa.md`; never treat edits to the
+generated questionnaire as answers. Capture human decisions in chat or explicit fields, record
+them as structured manifest status/answer plus `ratification` evidence, validate, then rerender.
 
 ## Per question: decompose, then tag
 Split each question into two lines — **Does** (mechanical: what the code does) and **Should?**
@@ -23,6 +34,9 @@ every answer with:
   locked as-is) · `RATIFIED` (owner confirms a required contract) · `BUG` (owner confirms a
   genuine defect)
 - **Flags:** `🔒` high-stakes (money/crypto/auth/PII/compliance/data-loss) · `⚠` likely-unintended/bug
+
+For the v1 manifest, still create/reference the required structured evidence records; "no separate
+evidence field" means the generated human question does not repeat the same prose/location.
 
 `PROPOSED` is a sub-state of `OPEN`: the underlying evidence source (`TEST`/`VENDOR`/`INFERRED`)
 is named in the `Proposed:` line's citation, not a separate `Evidence:` tag.
@@ -43,19 +57,42 @@ All "no" → genuinely code-authoritative (deterministic internal transforms, da
 - `OPEN` / `PROPOSED` (until confirmed) → no test yet; never invent behavior.
 - `BUG` → no auto-spec; log it, never promote a `⚠` likely-bug to a `[spec]` test without review.
 
+In the v1 manifest, status and semantic-outcome disposition must agree:
+
+- `OPEN` / `PROPOSED` → `DEFER` / `unanswered`, no label or test binding.
+- `BUG` → `DEFER` / `bug`, no label or test binding.
+- `RATIFIED` → `MOVE`/`LOCK` with `[spec]`, or supported `DEFER` for
+  `seam`/`unreachable`/`boilerplate`/`compiler-noise`.
+- `CONFIRM-OBSERVED` → `MOVE`/`LOCK` with `[characterization]`, or the same supported concrete
+  deferrals.
+
+`MOVE` means the approved plan freezes an exact physical Cobertura aggregate increase. `LOCK`
+means the test locks behavior without making a coverage-increase claim. Neither lets an aggregate
+identify a true/false direction or prove which test/outcome caused movement.
+
 ## Assertions: behavior, not implementation
 Prefer observable outcomes (return value, event, state, wire request/response). Interaction/private-state assertions are acceptable only as characterization tests, or when the collaboration *is* the external contract (e.g. an HTTP header).
 
 ## Workflow
-1. Harvest current behavior from code + existing tests (cite `file:line`).
-2. Decompose into `Does` (mechanical) vs. `Should?` (normative).
-3. Classify each with the litmus → Authority + Status; pre-answer with `PROPOSED` + citation
-   when a confident `TEST`/`VENDOR`/`INFERRED` source exists.
-4. Escalate high-stakes mechanics to ratification even if obvious.
-5. Batch `OPEN`/`PROPOSED` items per owner; send early.
-6. Write tests by status; keep assertions observable.
-7. On owner confirmation, flip `OPEN`/`PROPOSED` → `CONFIRM-OBSERVED`/`RATIFIED`/`BUG` and
-   author or upgrade the test accordingly.
+1. Harvest current behavior from code + existing tests (cite repository-relative `file:line`) and
+   consult `.cursor/coverage/coverage-findings.md` before re-asking.
+2. Decompose into `Does` (mechanical) versus `Should?` (normative); keep semantic outcome and
+   physical coverage locator separate.
+3. Write scenarios/outcomes/targets/evidence/seams into the manifest first. Use immutable IDs and
+   one target per physical locator; several outcomes/tests may share it.
+4. Classify each with the litmus → Authority + Status; pre-answer with `PROPOSED` + citation when a
+   confident `TEST`/`VENDOR`/`INFERRED` source exists.
+5. Validate and render the read-only questionnaire. Escalate high-stakes mechanics even if obvious;
+   batch `OPEN`/`PROPOSED` items per owner and stop for ratification.
+6. On owner confirmation, flip `OPEN`/`PROPOSED` to
+   `CONFIRM-OBSERVED`/`RATIFIED`/`BUG`, add ratification evidence, choose an allowed disposition,
+   validate, rerender, and persist unresolved items as self-contained findings.
+7. Build the rich human test plan from eligible outcomes. Render its canonical covtrace blocks,
+   validate every block, and bind explicit user approval to both the manifest projection and
+   LF-normalized plan digest.
+8. Write tests only from the approved plan; keep assertions observable. Any planned binding,
+   expected behavior, marker, or narrative change returns through the plan gate rather than merely
+   refreshing approval hashes.
 
 ## Gut check for any answer
 "If the code is wrong here, who decides what's right?" If the answer is a person / a contract / a law → it is not spec until they say so.

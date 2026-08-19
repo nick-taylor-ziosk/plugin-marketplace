@@ -62,13 +62,18 @@ The user is prompted to review or modify every AI-generated operational plan. Ex
 
 ### Legacy Coverage
 
-Legacy Coverage turns branch-aware Cobertura coverage into ratified, non-tautological Catch2/Trompeloeil unit tests for the legacy C++ codebase, via a five-phase pipeline.
+Legacy Coverage 0.2.0 turns branch-aware Cobertura coverage into ratified, non-tautological
+Catch2/Trompeloeil tests through a five-phase, manifest-driven workflow.
 
-- `/cov-test` is the orchestrator — read it first, confirm the target folder, then run the phases in order.
-- `/cov-1-pull` → `/cov-2-scenarios-qa` → `/cov-3-plan` → `/cov-4-implement` → `/cov-5-diff`, with human review gates (🛑) at the scenario-ratification, plan-approval, and failing-assertion-review steps.
-- Bundles two governing rules (`spec-sheet-methodology.mdc`, `test-generation-standards.mdc`) and a `coverage-findings.template.md` to seed the persistent findings tracker.
+- `/cov-test` orchestrates `/cov-1-pull` → `/cov-2-scenarios-qa` → `/cov-3-plan` →
+  `/cov-4-implement` → `/cov-5-diff`, with human gates for scenario ratification, plan approval,
+  failing assertions, and cleanup.
+- A cache-aware Python 3.10+ stdlib CLI validates v1 manifests and rich test-plan marker blocks,
+  then analyzes exact class-line Cobertura counts without claiming direction or test attribution.
+- Bundles schemas, contract documentation, governing rules, and a persistent-findings template.
 
-After installing the Legacy Coverage plugin, seed the findings tracker once per workspace (see the plugin's own `README.md` for details), then invoke the orchestrator from Agent chat:
+After installing the plugin, invoke the orchestrator; it seeds the findings tracker when absent
+and never overwrites an existing one:
 
 ```text
 /cov-test

@@ -1,0 +1,120 @@
+{
+  "coverageInputs": {
+    "after": null,
+    "baseline": {
+      "buildId": "baseline-build",
+      "path": ".coverage-tmp/cobertura.baseline.xml",
+      "repositoryId": "REPO-MAIN",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+      "sourceVersion": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  "coverageTargets": [
+    {
+      "branchKind": "decision",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectation": null,
+      "id": "CT-ONE",
+      "locator": {
+        "file": "src/Widget.cs",
+        "line": 7,
+        "repositoryId": "REPO-MAIN"
+      },
+      "mixedKinds": null
+    }
+  ],
+  "evidence": [
+    {
+      "citation": {
+        "file": "src/Widget.cs",
+        "line": 7,
+        "repositoryId": "REPO-MAIN",
+        "type": "repository"
+      },
+      "id": "EVD-SOURCE",
+      "kind": "source",
+      "summary": "Source behavior."
+    }
+  ],
+  "pathMappings": [
+    {
+      "coberturaPrefix": "build",
+      "id": "MAP-BUILD",
+      "repositoryId": "REPO-MAIN",
+      "repositoryPrefix": "src"
+    }
+  ],
+  "planApproval": null,
+  "repositories": [
+    {
+      "id": "REPO-MAIN",
+      "name": "main",
+      "workspaceRoot": "."
+    }
+  ],
+  "run": {
+    "branch": "feature/matrix",
+    "id": "matrix-run",
+    "source": {
+      "commitMatch": "matched",
+      "headCommit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "lineNumbersVerified": true,
+      "repositoryId": "REPO-MAIN"
+    },
+    "target": {
+      "name": "Matrix",
+      "slug": "Matrix"
+    }
+  },
+  "scenarios": [
+    {
+      "answer": "Use the answered behavior.",
+      "authority": "contract",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "flags": [],
+      "id": "SCN-ONE",
+      "observedBehavior": "Observed behavior.",
+      "priority": 1,
+      "proposedBehavior": null,
+      "question": "What should happen?",
+      "status": "RATIFIED",
+      "title": "Matrix scenario"
+    }
+  ],
+  "schemaVersion": 1,
+  "scope": {
+    "repositoryId": "REPO-MAIN",
+    "root": "src"
+  },
+  "seams": [],
+  "semanticOutcomes": [
+    {
+      "coverageTargetIds": [
+        "CT-ONE"
+      ],
+      "defer": null,
+      "disposition": "MOVE",
+      "entryPoint": "Widget.Run",
+      "evidenceIds": [
+        "EVD-SOURCE"
+      ],
+      "expectedTestLabel": "[spec]",
+      "id": "OUT-ONE",
+      "outcome": "The operation completes.",
+      "predicate": "The input is eligible.",
+      "scenarioId": "SCN-ONE",
+      "seamIds": [],
+      "source": {
+        "file": "src/Widget.cs",
+        "line": 7,
+        "repositoryId": "REPO-MAIN"
+      }
+    }
+  ],
+  "tests": [],
+  "workflowPhase": "scenarios"
+}

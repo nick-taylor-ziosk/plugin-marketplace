@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<coverage>
+  <sources>
+    <source>C:\agent\src</source>
+  </sources>
+  <packages>
+    <package name="sample">
+      <classes>
+        <class name="Widget" filename="C:\agent\src\build\Widget.cs">
+          <methods>
+            <method name="Projected">
+              <lines>
+                <line number="10" hits="0" branch="true" condition-coverage="0% (0/99)" />
+              </lines>
+            </method>
+          </methods>
+          <lines>
+            <line number="10" hits="2" branch="true" condition-coverage="100% (2/2)">
+              <conditions>
+                <condition number="1" type="jump-false" coverage="100%" />
+                <condition number="0" type="jump-true" coverage="100%" />
+              </conditions>
+            </line>
+            <line number="20" hits="3" branch="true" condition-coverage="100% (2/2)" />
+            <line number="30" hits="1" branch="true" condition-coverage="25.4% (1/4)" />
+            <line number="40" hits="2" branch="true" condition-coverage="66.7% (2/3)" />
+            <line number="50" hits="1" branch="true" condition-coverage="50% (1/2)" />
+            <line number="60" hits="2" branch="true" condition-coverage="100% (2/2)" />
+            <line number="80" hits="0" branch="true" condition-coverage="0% (0/2)" />
+            <line number="90" hits="1" branch="true" condition-coverage="67% (2/3)" />
+            <line number="100" hits="1" />
+          </lines>
+        </class>
+      </classes>
+    </package>
+  </packages>
+</coverage>

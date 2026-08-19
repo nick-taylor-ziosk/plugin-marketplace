@@ -1,14 +1,31 @@
 # /cov-5-diff — Re-run ADO coverage, diff vs. baseline, refine
 
-Confirm the new tests actually exercised the targeted logic by re-measuring coverage on a
-fresh ADO pipeline run and diffing against the baseline. Then loop on any high-value
-branches that are still uncovered.
+Re-measure coverage on a fresh ADO pipeline run, bind the exact after report, and use covtrace's
+deterministic analysis as the coverage authority. Then refine any conclusive miss without
+conflating aggregate coverage movement with semantic test execution.
 
 ## Constants
 - Project `ZioskNow.Frontend`; coverage pipeline definition resolved in `/cov-1-pull`.
 - Temp dir `.coverage-tmp/`. Baseline: `.coverage-tmp/cobertura.baseline.xml`.
+- Manifest: `.coverage-tmp/<Target>.traceability.v1.json`; approved plan:
+  `.coverage-tmp/<Target>.testplan.md`.
 
 ## Steps
+0. **Resolve and prevalidate traceability state.** If invoked directly, perform `/cov-test`'s
+   cache-aware discovery: resolve the installed plugin version `0.2.0`
+   `scripts/covtrace.py` (search the Cursor plugin cache when needed), require Python 3.10+, run
+   `--version`, and retain the same `<PYTHON> <COVTRACE>` pair. Work from the target workspace root
+   and pass `--workspace "."`.
+
+   Before queuing anything, require a valid `implementation` manifest and unchanged approved plan:
+
+   ```text
+   <PYTHON> <COVTRACE> validate-manifest --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md"
+   <PYTHON> <COVTRACE> validate-test-plan --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md"
+   ```
+
+   Stop on any nonzero result. Do not queue coverage for stale markers, stale approval, incomplete
+   execution evidence, a blocked baseline mismatch, or plan drift.
 1. **Pre-req:** the phase-4 tests must be committed and pushed to the current branch (the
    pipeline builds the branch's committed state). Verify with `git status` and
    `git log origin/<branch>..HEAD`; if anything is unpushed, tell the user and stop.
@@ -58,40 +75,86 @@ branches that are still uncovered.
    `ADO_MCP_PAT` Basic header) into `.coverage-tmp/cobertura.after.xml`. If only the legacy
    `Code Coverage Report_<id>` container exists, use `Summary_*/cobertura.xml` from it. Do not
    use `pipelines_download_artifact` (sandbox/size limits).
-5. **Diff** baseline vs. after, scoped to the target folder. Lead with the metric that a test can
-   actually move, not the noisy raw one:
-   - **Headline: branches flipped.** For each `Target branch` named in `<Target>.testplan.md`,
-     check its exact `condition-coverage` before vs. after and mark it `now covered` / `still
-     uncovered` / `partially covered (a/b → a'/b')`. Report the count of branches that flipped
-     out of the count targeted — this is the real signal.
-   - **Headline: addressable branch-rate** (from `/cov-2-scenarios-qa`'s summary) before vs.
-     after, computed the same way on both reports.
-   - **Secondary, with a caveat:** the raw Cobertura line/branch-rate before vs. after. Coverage
-     measurement on this toolchain has run-to-run noise on byte-identical code (observed ~1.8pp
-     branch-rate wobble between two runs of the same commit) — do not treat a small raw-rate
-     change as meaningful on its own; only the per-branch flip list and the addressable rate are
-     load-bearing.
-6. **Refine loop:**
-   - Targeted-but-still-uncovered → inspect why (unreachable without a new mock/seam,
-     missing input, dead code). If reachable and behavior is ratified, add the missing
-     test (back to `/cov-4-implement` for those cases). If genuinely unreachable/dead,
-     note it as a finding — do not contort a test to reach it.
-   - New high-value uncovered branches surfaced by the diff → feed back into
-     `/cov-2-scenarios-qa` for the next iteration (Step 0's consult-first will avoid re-deriving
-     what's already in findings).
-   - Residual boilerplate gaps → leave uncovered by design; state this explicitly.
+   Verify that the selected build's `sourceVersion` is the pushed commit containing the phase-4
+   tests. If it is not, stop and requeue/select the correct build. Also compare production files in
+   the manifest scope between the baseline source and after source. A target-source line change
+   invalidates the phase-1 line-location premise; do not silently relabel the old baseline as
+   matched—rebaseline/restart or report the run as inconclusive.
+5. **Bind the after input and advance to analysis.**
+   - Parse `.coverage-tmp/cobertura.after.xml` and confirm it contains mapped class-level records
+     in scope.
+   - Compute the file's lowercase SHA-256 without modifying it.
+   - Set `coverageInputs.after` to the fixed path
+     `.coverage-tmp/cobertura.after.xml`, exact digest, the same source repository ID, build ID, and
+     selected build `sourceVersion`.
+   - Set `workflowPhase` to `analysis`. Preserve the baseline binding, source commit-match state,
+     plan approval, planned/actual bindings, and phase-4 execution evidence.
 
-## Output contract — write `.coverage-tmp/<Target>.diff.md`
-Per-branch flip table (keyed to each planned test's `Target branch`), addressable-rate and raw
-Cobertura rate before/after (with the nondeterminism caveat), the refine actions taken, and any
-unreachable/dead-code or suspected-bug findings.
+   Validate before analysis:
 
-Promote any durable findings (unreachable-without-a-seam branches, suspected bugs, behavior
-needing owner ratification, tooling limitations) into **`.cursor/coverage/coverage-findings.md`** before
-cleanup — the `.coverage-tmp/<Target>.diff.md` is deleted in the Cleanup step, so findings left
-only there are lost.
+   ```text
+   <PYTHON> <COVTRACE> validate-manifest --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md"
+   <PYTHON> <COVTRACE> validate-test-plan --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md"
+   ```
 
-## Cleanup
-When the user accepts the result, remove `.coverage-tmp/` (e.g. delete the directory) so
-no coverage artifacts or working files linger. Confirm `git status` shows only the
-intended test/source changes.
+   Any validation failure stops the run. Digest mismatch is not a coverage miss.
+6. **Generate and validate the authoritative analysis (mandatory).**
+
+   ```text
+   <PYTHON> <COVTRACE> analyze --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md" --output ".coverage-tmp/<Target>.coverage-analysis.v1.json" --markdown ".coverage-tmp/<Target>.diff.md"
+   <PYTHON> <COVTRACE> validate-analysis --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md" --analysis ".coverage-tmp/<Target>.coverage-analysis.v1.json"
+   ```
+
+   Capture the `analyze` exit code; codes `3` and `4` intentionally produce artifacts. Run
+   `validate-analysis` whenever those artifacts exist and stop if it fails:
+   - `0` — coverage verdict is `MET` or `NOT_APPLICABLE`; inspect the JSON summary rather than
+     assuming a movement claim existed.
+   - `3` — conclusive `NOT_MET`; the exact after count differed from the frozen expectation,
+     including an overshoot.
+   - `4` — `INCONCLUSIVE`; inspect digest/source/mapping/duplicate/malformed/denominator
+     diagnostics. Never report it as an uncovered branch.
+   - `1`/`2` — operational, usage, or validation failure; stop.
+
+   The generated JSON is machine authority and `<Target>.diff.md` is its read-only view. Do not
+   hand-edit either. Report exact target verdicts, semantic verification, raw/addressable rates,
+   denominator additions/removals/changes, deferred reasons, compiler-noise exclusions, and
+   diagnostics from the analysis. Keep these limits explicit:
+   - only unique class-level records count;
+   - a physical target is counted once even when outcomes/tests share it;
+   - parent exact covered/total counts are authoritative, not rounded percentages;
+   - Cobertura does not identify direction or attribute movement to a test/outcome;
+   - phase-4 execution evidence, not coverage, determines `bound-and-passed`/`bound-failed`/
+     `unverified`.
+7. **Refine loop:**
+   - Conclusive `NOT_MET` → inspect why (missing input, unreachable path, or inadequate approved
+     test). If a change stays within the approved test binding/behavior, clear the after binding,
+     return the manifest to `implementation`, remove stale generated analysis/diff, and rerun
+     `/cov-4-implement` evidence plus a fresh after build. Adding/renaming/moving a test or changing
+     an expectation/disposition is a plan change and must return through `/cov-3-plan` approval.
+   - `INCONCLUSIVE` → repair or reacquire the declared input/mapping evidence; do not contort a test
+     to satisfy uncertainty. A path-mapping, baseline-binding, source, or target change is
+     plan-relevant and requires the appropriate earlier gate/rebaseline.
+   - Genuinely unreachable/dead or seam-blocked behavior → keep it deferred and write a
+     self-contained finding.
+   - New high-value behavior → return through `/cov-2-scenarios-qa` and all later gates, or persist
+     it for the next run. Never append an unreviewed test to the approved plan.
+   - Residual boilerplate/compiler gaps → leave uncovered by design and report their classification.
+
+## Output contract
+- `.coverage-tmp/<Target>.coverage-analysis.v1.json` produced and successfully checked by
+  `validate-analysis`.
+- `.coverage-tmp/<Target>.diff.md` generated from that analysis and left read-only.
+- A chat summary of the analyzer verdicts and any refine actions/findings; do not add narrative to
+  generated artifacts.
+
+Promote any durable findings (unreachable-without-a-seam branches, suspected bugs, behavior needing
+owner ratification, tooling limitations) into **`.cursor/coverage/coverage-findings.md`** before
+cleanup. Restate repository/file/line, behavior, evidence, and reason; never depend on ephemeral
+manifest/outcome/target IDs. The generated diff is deleted during cleanup, so findings left only
+there are lost.
+
+## Cleanup 🛑
+Present the analyzer result and promoted-findings summary, then wait for the user to accept the
+run. Only after acceptance, remove the entire `.coverage-tmp/` directory so no baseline, manifest,
+plan, after report, analysis, or generated Markdown lingers. Confirm `git status` shows only the
+intended test/source and persistent-findings changes. Do not delete the findings tracker.

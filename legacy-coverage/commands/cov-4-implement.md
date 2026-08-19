@@ -5,8 +5,27 @@ Implement the approved test plan as Catch2/Trompeloeil tests, then build and run
 ## Inputs
 - `.coverage-tmp/<Target>.testplan.md` (approved in `/cov-3-plan`), including its `Shared
   fixtures/seams` section and the chosen **seam spike**.
+- `.coverage-tmp/<Target>.traceability.v1.json` in valid `plan` phase, with current
+  `planApproval`, planned test bindings, and frozen MOVE expectations.
 - Rules: `.cursor/rules/test-generation-standards.mdc` (follow exactly, including the AAA
   phase-comment rule — no `// Arrange`/`// Act`/`// Assert` labels).
+
+## Mandatory traceability gate — before editing tests
+If invoked directly, perform `/cov-test`'s cache-aware discovery: resolve the installed plugin
+version `0.2.0` `scripts/covtrace.py` (search the Cursor plugin cache when needed), require Python
+3.10+, run `--version`, and retain the same `<PYTHON> <COVTRACE>` pair. Work from the target
+workspace root and pass `--workspace "."`.
+
+Run both checks before any test edit:
+
+```text
+<PYTHON> <COVTRACE> validate-manifest --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md"
+<PYTHON> <COVTRACE> validate-test-plan --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md"
+```
+
+Stop if either fails or the manifest is not in `plan`. Do not repair a stale approval by replacing
+hashes. Return to `/cov-3-plan` for review whenever the marker payload, planned file/name, label,
+expected coverage count, disposition, seam, or narrative changed.
 
 ## Steps
 0. **Seam spike first (fail fast on the harness).** Before authoring the rest of the batch, write
@@ -69,27 +88,64 @@ Implement the approved test plan as Catch2/Trompeloeil tests, then build and run
      `file:line`, the ratified expectation, and the actual behavior, and surface it to the
      user.
    - **`[characterization]` assertion fails** → your captured "observed" value was wrong. Re-read
-     the evidence and correct the captured value — **unless** the actual value is surprising or
-     looks undesirable (e.g. a silent empty/default return where an error would be expected). In
-     that case, do **not** just silently lock the corrected value: log it to
+     the evidence, but do not silently edit an approved assertion: correcting the expected value
+     changes the approved scenario/plan and must return through `/cov-3-plan`. If the actual value
+     is surprising or looks undesirable (e.g. a silent empty/default return where an error would be
+     expected), log it to
      `.cursor/coverage/coverage-findings.md` as a finding (flagged `⚠`/`🔒` as appropriate) so an owner can
-     decide whether it's acceptable, and still correct the test to match reality (a
-     `[characterization]` test's job is to document what is, not to editorialize).
+     decide whether it is acceptable before the reapproved characterization locks reality (a
+     `[characterization]` test documents what is, not what the agent prefers).
 5. Re-run until the suite compiles and every test either passes or is an intentionally
    surfaced suspected bug.
+6. **Record actual bindings and execution evidence in the manifest (mandatory).**
+   - The actual repository/file/name for each test must exactly equal its approved `planned`
+     binding. If implementation requires a different placement or name, that is plan drift: leave
+     the phase incomplete and return through `/cov-3-plan` rather than falsifying the binding.
+   - Add `test-run` evidence with a stable workspace-relative command and integer exit code. Omit
+     absolute paths, credentials, environment-specific values, and transient shell details. Use
+     per-test/Catch-filter runs when necessary so a passing test never cites a suite-level nonzero
+     exit caused by another case.
+   - Set each test's `actual` binding and `execution`:
+     - passing final run → `status: "passed"`, `failureKind: null`, and only zero-exit evidence;
+     - failing ratified assertion → `status: "failed"`, `failureKind: "assertion"`, and nonzero
+       evidence;
+     - unresolved build/setup or execution failure → `status: "failed"` with
+       `build-or-setup`/`execution` and nonzero evidence.
+   - Passing execution must not reference an earlier failed run. Remove superseded unreferenced
+     evidence or keep it only when another valid record genuinely references it.
+   - The `plan` profile forbids partial actual/execution data. Keep the manifest in its approved
+     plan state until every planned record has complete final evidence, then add all actual/execution
+     fields and set `workflowPhase` to `implementation` as one logical transition.
+   - Keep `coverageInputs.after` null. Test-run evidence and actual execution do not replace or
+     mutate the approved plan projection.
+
+   Revalidate the completed transition:
+
+   ```text
+   <PYTHON> <COVTRACE> validate-manifest --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md"
+   <PYTHON> <COVTRACE> validate-test-plan --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json" --test-plan ".coverage-tmp/<Target>.testplan.md"
+   ```
+
+   Any nonzero result stops phase 4. A valid failed-assertion execution is still a human gate, not
+   permission to continue automatically.
 
 ## Output contract
-- New/updated test sources committed to the module test tree (workspace, not
+- New/updated test sources written to the module test tree (workspace, not
   `.coverage-tmp/`).
 - A short run report: tests added, pass/fail, and the suspected-bug list (if any).
+- A valid `implementation` manifest with exact actual bindings and final phase-4 execution evidence
+  for every planned test.
 - **Log findings to `.cursor/coverage/coverage-findings.md`** (persistent; survives `/cov-5-diff` cleanup),
   organized by `Submodule › Folder`: suspected bugs, behavior needing owner ratification, any
   branch that needs a new seam/fixture to test, and any surprising characterization value (step
-  4). Use that file's entry template + status legend.
+  4). Use that file's entry template + status legend. Restate location/behavior/reason; do not make
+  a durable finding depend on manifest IDs or another `.coverage-tmp` artifact.
 
 ## Gate 🛑
 If any `[spec]` test fails, STOP and review the suspected bug(s) with the user before
-treating the phase as done. Never leave a `[spec]` test weakened just to go green.
+treating the phase as done. Preserve the failed assertion execution in the valid manifest and never
+weaken a `[spec]` test just to go green. If build/setup prevents complete evidence for all planned
+tests, remain at the approved plan state and do not start phase 5.
 
 ## Note for phase 5
 `/cov-5-diff` re-runs the **ADO** coverage pipeline on this branch, so the new tests must
