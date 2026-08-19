@@ -20,7 +20,7 @@ parse human edits from it back into the manifest.
 ## Step 0 — Preconditions
 - Perform `/cov-test`'s required cache-aware covtrace discovery when this command is invoked
   directly. Resolve `scripts/covtrace.py` from the installed `legacy-coverage` plugin (version
-  `0.2.0`; search the Cursor plugin cache when needed), require Python 3.10+, run `--version`, and
+  `0.2.1`; search the Cursor plugin cache when needed), require Python 3.10+, run `--version`, and
   use the same `<PYTHON> <COVTRACE>` pair with `--workspace "."` throughout.
 - Validate the input before reading coverage:
 

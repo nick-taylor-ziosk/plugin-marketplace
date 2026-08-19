@@ -14,7 +14,7 @@ compiled in `/cov-4-implement`.
 
 ## Steps
 0. **Resolve and prevalidate tooling/state.** If invoked directly, perform `/cov-test`'s
-   cache-aware discovery: resolve the installed plugin version `0.2.0`
+   cache-aware discovery: resolve the installed plugin version `0.2.1`
    `scripts/covtrace.py`, require Python 3.10+, run `--version`, and retain the same
    `<PYTHON> <COVTRACE>` pair. Work from the target workspace root and pass `--workspace "."`.
 
@@ -61,8 +61,10 @@ compiled in `/cov-4-implement`.
    - Source scenario and semantic-outcome IDs plus expected behavior from ratified intent, never
      copied from the `.cpp`.
    - `AAA sketch`: Arrange (real domain objects; only mock external boundaries per Protocol B),
-     Act (one call), Assert (observable outcome — state over interaction). Per the updated AAA
-     rule, sketch the phases without literal `// Arrange`/`// Act`/`// Assert` labels.
+     Act (one direct call naming the production method), Assert (observable outcome — state over
+     interaction). Per the updated AAA rule, sketch the phases without literal
+     `// Arrange`/`// Act`/`// Assert` labels. Do not plan a PMF table or `DYNAMIC_SECTION` loop
+     over sibling methods: one `SECTION`/`TEST_CASE` per method, direct call (Protocol I).
    - `Boundary category` per Protocol F: Null/Zero/Empty, Max/Negative/Overflow, Malformed
      Input, Post-Mutation Aliasing. Mark `N/A — reason` where one genuinely doesn't apply.
    - `INFO()` messages planned for any non-obvious assertion (Protocol C).
@@ -85,7 +87,9 @@ compiled in `/cov-4-implement`.
 7. Cross-check the Pre-flight Checklist (rule §7): every public method in scope is either
    covered or explicitly justified as out of scope; mocks limited to external boundaries;
    no magic numbers; deep-copy tests include post-mutation independence (Protocol G); AAA
-   phases are blank-line-separated without phase-label comments.
+   phases are blank-line-separated without phase-label comments; no PMF tables,
+   `(obj.*pmf)`, or `std::invoke(pmf, ...)` in Catch2 tests, and `DYNAMIC_SECTION` only when
+   the name cannot be a string literal (Protocol I).
 8. **Render and embed canonical traceability blocks.** First validate the pre-approval scenarios
    profile after all planned records/expectations/seams are present:
 

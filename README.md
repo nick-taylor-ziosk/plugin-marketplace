@@ -62,7 +62,7 @@ The user is prompted to review or modify every AI-generated operational plan. Ex
 
 ### Legacy Coverage
 
-Legacy Coverage 0.2.0 turns branch-aware Cobertura coverage into ratified, non-tautological
+Legacy Coverage 0.2.1 turns branch-aware Cobertura coverage into ratified, non-tautological
 Catch2/Trompeloeil tests through a five-phase, manifest-driven workflow.
 
 - `/cov-test` orchestrates `/cov-1-pull` → `/cov-2-scenarios-qa` → `/cov-3-plan` →

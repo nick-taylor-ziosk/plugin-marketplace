@@ -1,7 +1,7 @@
 {
   "name": "legacy-coverage",
   "description": "Manifest-driven legacy C++ test generation: ratifies behavior, validates traceability, and analyzes exact Cobertura targets through a five-phase /cov-* workflow.",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "keywords": [
     "coverage",
     "testing",

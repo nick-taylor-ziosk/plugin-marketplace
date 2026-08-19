@@ -52,6 +52,7 @@ TEST_CASE("Calculator performs addition correctly") {
 
 - **Rule**: Each test case or `SECTION` MUST be entirely self-contained. The reader should never have to navigate up to a complex base class, constructor fixture, or external setup utility to understand the inputs or system state.
 - **Do not share setup logic** across unrelated tests unless it is extremely boilerplate (like allocating a container). Explicit, local inline setup is preferred even if it introduces minor duplication.
+- **Do not collapse sibling public methods** into a pointer-to-member loop. Duplicate short `SECTION`s with a direct call on the Act line (Protocol I).
 
 ---
 
@@ -187,6 +188,68 @@ SECTION("Clone produces an independent copy") {
 }
 ```
 
+### Protocol I: MSVC-Safe Catch2 Invocation
+
+Catch2 tests must compile on clang **and** MSVC. A Docker/clang-only green build is not enough.
+MSVC ICE **C1001** (`constexpr.cpp`) has been observed when a pointer-to-member table is invoked
+as `(obj.*pmf)(...)` inside Catch2 `DYNAMIC_SECTION`.
+
+**Ban** pointer-to-member tables and pointer-to-member invocation in Catch2 tests:
+
+- `&Class::Method` tables
+- `(obj.*pmf)(...)`
+- `obj->*pmf`
+- `std::invoke(pmf, obj, ...)`
+
+especially inside `DYNAMIC_SECTION`, `SECTION`, or generators.
+
+This ban does **not** apply to `std::bind` or lambdas used as a production callback or delegate.
+The forbidden pattern is using a pointer-to-member to *invoke sibling methods from the test*.
+
+**Required form:** one `SECTION` or `TEST_CASE` per sibling method. The Act line calls the
+production method directly (e.g. `ssp.GetExperiencesRsp(&client, responseBody)`).
+
+Use `DYNAMIC_SECTION` only when the section name cannot be a string literal. Shared Arrange
+helpers are fine. The Act line must name the production method.
+
+```cpp
+// ❌ BAD: PMF table + (obj.*pmf) inside DYNAMIC_SECTION — MSVC ICE C1001 (constexpr.cpp)
+using Handler = void (SessionService::*)(Client*, const std::string&);
+const struct {
+    const char* name;
+    Handler pmf;
+} kCases[] = {
+    {"GetExperiencesRsp", &SessionService::GetExperiencesRsp},
+    {"GetOffersRsp", &SessionService::GetOffersRsp},
+};
+for (auto const& c : kCases) {
+    DYNAMIC_SECTION(c.name) {
+        (ssp.*c.pmf)(&client, responseBody);
+    }
+}
+
+// ✅ GOOD: one SECTION per sibling method; Act names the production method
+SECTION("GetExperiencesRsp writes the experiences payload") {
+    SessionService ssp;
+    Client client;
+    std::string responseBody;
+
+    ssp.GetExperiencesRsp(&client, responseBody);
+
+    REQUIRE_FALSE(responseBody.empty());
+}
+
+SECTION("GetOffersRsp writes the offers payload") {
+    SessionService ssp;
+    Client client;
+    std::string responseBody;
+
+    ssp.GetOffersRsp(&client, responseBody);
+
+    REQUIRE_FALSE(responseBody.empty());
+}
+```
+
 ---
 
 ## 7. Agent Pre-flight Checklist
@@ -201,4 +264,6 @@ explicitly self-verify every item in this checklist:
 - [ ] Are boundary paths (empty, null, overflow) tested before or alongside the happy paths?
 - [ ] Does the boundary input list address all four mandatory categories from Protocol F (Null/Zero/Empty, Max/Negative/Overflow, Malformed Input, Post-Mutation Aliasing)?
 - [ ] Does every `Clone()` or `operator=()` test include a post-mutation independence assertion per Protocol G?
+- [ ] No PMF types/tables/`(obj.*pmf)`/`std::invoke(pmf, ...)` in Catch2 tests (Protocol I).
+- [ ] `DYNAMIC_SECTION` only when the name cannot be a string literal.
 - [ ] Is every public method from the target header accounted for — either tested or explicitly justified as out of scope?

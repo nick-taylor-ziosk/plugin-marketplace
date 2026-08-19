@@ -8,11 +8,12 @@ Implement the approved test plan as Catch2/Trompeloeil tests, then build and run
 - `.coverage-tmp/<Target>.traceability.v1.json` in valid `plan` phase, with current
   `planApproval`, planned test bindings, and frozen MOVE expectations.
 - Rules: `.cursor/rules/test-generation-standards.mdc` (follow exactly, including the AAA
-  phase-comment rule — no `// Arrange`/`// Act`/`// Assert` labels).
+  phase-comment rule — no `// Arrange`/`// Act`/`// Assert` labels — and Protocol I:
+  MSVC-safe Catch2 invocation).
 
 ## Mandatory traceability gate — before editing tests
 If invoked directly, perform `/cov-test`'s cache-aware discovery: resolve the installed plugin
-version `0.2.0` `scripts/covtrace.py` (search the Cursor plugin cache when needed), require Python
+version `0.2.1` `scripts/covtrace.py` (search the Cursor plugin cache when needed), require Python
 3.10+, run `--version`, and retain the same `<PYTHON> <COVTRACE>` pair. Work from the target
 workspace root and pass `--workspace "."`.
 
@@ -45,7 +46,9 @@ expected coverage count, disposition, seam, or narrative changed.
    intent; a phase comment only where genuinely non-obvious, explaining *why* not restating the
    phase), DAMP self-contained setup, `[spec]`/`[characterization]` tag in the `TEST_CASE`
    name/tags, `INFO()` for non-obvious asserts, descriptive constants instead of magic numbers,
-   real domain objects with mocks only at external boundaries.
+   real domain objects with mocks only at external boundaries. Follow Protocol I: one
+   `SECTION`/`TEST_CASE` per sibling method with a direct Act-line call; no pointer-to-member
+   tables, `(obj.*pmf)`, or `std::invoke(pmf, ...)` in Catch2 tests.
 3. Build and run only what's relevant first (fast loop). The unit-test build runs in the
    container image `ziosk/frontend-unit-tests:ccache`. The image entrypoint runs
    `cmake -G Ninja ... /build/source` then `exec "$@"`, so pass a command that builds just
@@ -82,7 +85,10 @@ expected coverage count, disposition, seam, or narrative changed.
    (tags are in `[...]`). Skip `--coverage` flags locally (phase 5 measures coverage via ADO).
 4. Triage results with the **failure protocol**:
    - **Compilation / setup error** → fix it (missing include, wrong type, fixture/data
-     path). This is the only kind of "make it pass" allowed.
+     path). This is the only kind of "make it pass" allowed. If a case uses a PMF table,
+     `(obj.*pmf)`, `std::invoke(pmf, ...)`, or `DYNAMIC_SECTION` over sibling methods, rewrite
+     to direct calls (Protocol I) before the batch is done. A clang Docker green build does
+     not prove MSVC will compile it (C1001 / `constexpr.cpp`).
    - **`[spec]` assertion fails** → the code likely violates ratified behavior. Do **NOT**
      change the assertion to match the code. Record it under "Suspected bugs" with
      `file:line`, the ratified expectation, and the actual behavior, and surface it to the

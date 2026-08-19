@@ -33,7 +33,7 @@ Run from the target workspace root. Resolve the installed plugin files before an
    - Windows:
      `%USERPROFILE%\.cursor\plugins\cache\*\legacy-coverage\*\.cursor-plugin\plugin.json`
    Treat each manifest's plugin root (the parent of `.cursor-plugin`) as a candidate. Use one only
-   when its version is `0.2.0` and that same root contains `scripts/covtrace.py`, this command, and
+   when its version is `0.2.1` and that same root contains `scripts/covtrace.py`, this command, and
    `coverage-findings.template.md`. This shape excludes nested marketplace copies packaged under a
    different plugin. Do not silently select an older or ambiguous candidate.
 3. Call the resolved file by absolute path as `<COVTRACE>`. Do not copy it into the workspace.
@@ -43,7 +43,7 @@ Run from the target workspace root. Resolve the installed plugin files before an
 5. Run `<PYTHON> <COVTRACE> --version`. Stop if discovery or the version check fails. Every later
    call is mandatory, uses this same script/launcher pair, and passes `--workspace "."`.
 
-The plugin version (`0.2.0`), manifest schema version (`1`), and covtrace program version are
+The plugin version (`0.2.1`), manifest schema version (`1`), and covtrace program version are
 separate version domains.
 
 ## Setup (automatic, once per workspace)

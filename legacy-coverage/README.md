@@ -1,6 +1,6 @@
 # Legacy Coverage
 
-Legacy Coverage 0.2.0 is a five-phase, coverage-driven unit-test workflow for the legacy C++
+Legacy Coverage 0.2.1 is a five-phase, coverage-driven unit-test workflow for the legacy C++
 codebase (Catch2 + Trompeloeil). It combines human-ratified behavior with a versioned traceability
 manifest and deterministic Cobertura analysis. The goal is not coverage for its own sake; it is to
 lock real behavior, expose bugs, and make every coverage claim auditable.
@@ -14,7 +14,8 @@ lock real behavior, expose bugs, and make every coverage claim auditable.
   - `/cov-4-implement` — prevalidate, implement the approved tests, and record execution evidence. 🛑
   - `/cov-5-diff` — bind after coverage, generate/validate analysis, refine, and clean up. 🛑
 - **Rules** (`rules/`) — spec authority/ratification and Catch2/Trompeloeil test-generation
-  standards.
+  standards, including MSVC-safe Catch2 invocation (no pointer-to-member tables inside
+  section macros).
 - **Traceability CLI** (`scripts/covtrace.py`) — dependency-free, installed-layout-safe Python
   entry point for manifest validation, deterministic rendering, marker validation, approval
   digests, and exact Cobertura analysis.
@@ -48,7 +49,7 @@ search for candidate plugin manifests at:
   `%USERPROFILE%\.cursor\plugins\cache\*\legacy-coverage\*\.cursor-plugin\plugin.json`
 
 The candidate root is the parent of `.cursor-plugin`. Use the root whose manifest is version
-`0.2.0` and that also contains `scripts/covtrace.py`, the invoked command, and
+`0.2.1` and that also contains `scripts/covtrace.py`, the invoked command, and
 `coverage-findings.template.md`. This plugin-name/revision shape avoids accidentally selecting a
 nested marketplace copy bundled under another plugin. Do not choose an arbitrary stale cache entry
 when multiple candidates remain. Invoke the resolved script by absolute path and pass `--workspace`
