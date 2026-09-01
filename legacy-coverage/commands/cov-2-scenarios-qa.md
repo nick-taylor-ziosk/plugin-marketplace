@@ -5,8 +5,10 @@ behavior into the v1 traceability manifest, render the deterministic questionnai
 human ratification. Mining and questioning are the same mental motion (find a gap → ask what it
 should do). This is descriptive evidence-gathering plus ratification, **not yet a test plan**.
 
-The manifest is editable authority. `<Target>.scenarios-qa.md` is generated and read-only; never
-parse human edits from it back into the manifest.
+The manifest is editable authority. `<Target>.scenarios-qa.md` is a generated projection except the
+`Status` and `Note` lines under each question. Fill those two lines in the file, then apply them
+with `covtrace apply-answers`. Chat remains a fallback. Only after `apply-answers` do those answers
+become manifest authority.
 
 ## Inputs
 - `.coverage-tmp/cobertura.baseline.xml`.
@@ -20,7 +22,7 @@ parse human edits from it back into the manifest.
 ## Step 0 — Preconditions
 - Perform `/cov-test`'s required cache-aware covtrace discovery when this command is invoked
   directly. Resolve `scripts/covtrace.py` from the installed `legacy-coverage` plugin (version
-  `0.2.1`; search the Cursor plugin cache when needed), require Python 3.10+, run `--version`, and
+  `0.2.2`; search the Cursor plugin cache when needed), require Python 3.10+, run `--version`, and
   use the same `<PYTHON> <COVTRACE>` pair with `--workspace "."` throughout.
 - Validate the input before reading coverage:
 
@@ -199,46 +201,58 @@ parse human edits from it back into the manifest.
    ```
 
    Rendering is forbidden after a validation failure. The CLI owns the output path and rewrites the
-   generated file; do not add hand-authored sections to it.
+   generated file. After rendering, the only human-authored edits in that file are the `Status` and
+   `Note` lines under each question.
 
 ## Output contract
 - A valid `.coverage-tmp/<Target>.traceability.v1.json` in `scenarios` phase.
-- A byte-stable generated `.coverage-tmp/<Target>.scenarios-qa.md` containing the run warning,
-  question/status sections, semantic outcomes, and physical target inventory.
+- A generated `.coverage-tmp/<Target>.scenarios-qa.md` containing the run warning,
+  question/`Status`/`Note` blocks, semantic outcomes, and physical target inventory. Only the
+  `Status` and `Note` lines are human-editable.
 - In the chat handoff, separately report raw baseline context, class-level branch-kind counts,
   skipped existing-test items, carried-forward findings, boilerplate/compiler exclusions, and
   mapping/duplicate uncertainties. These are evidence summaries, not substitutes for manifest
   records or analyzer rates.
 
 ## Gate 🛑
-After rendering, present the generated questionnaire and STOP. Ask the user to answer `OPEN`
-questions, confirm/override `PROPOSED` answers, and confirm any code-authoritative or exclusion
-batch. Capture answers in chat or as explicit field values; the generated Markdown remains
-read-only.
+After rendering, present the generated questionnaire and STOP. Ask the user to fill `Status` and
+`Note` under each question in `.coverage-tmp/<Target>.scenarios-qa.md`. Chat remains a fallback
+when the user answers here instead of in the file.
 
-When the user responds, update the manifest:
+When the user has filled the file (or supplied equivalent answers in chat that you then write into
+those two lines), run:
+
+```text
+<PYTHON> <COVTRACE> apply-answers --workspace "." --manifest ".coverage-tmp/<Target>.traceability.v1.json"
+```
+
+`apply-answers` writes `Status`/`Note` into the manifest, inherits outcome dispositions so
+`validate-manifest` still passes, adds shared `EVD-QA-ANSWERS` ratification evidence, validates,
+and re-renders the questionnaire. The re-rendered view is the confirmation. Stop on any
+validation error.
+
+Status meanings:
+
 - An answer that locks current behavior as-is → `CONFIRM-OBSERVED` (→ `[characterization]` test).
 - An answer that asserts a required contract → `RATIFIED` (→ `[spec]` test).
-- Unanswered ones stay `OPEN`; unconfirmed proposals stay `PROPOSED`. Both remain `DEFER` /
-  `unanswered` with no label or test.
+- Blank or unchanged `OPEN` / `PROPOSED` `Status` is a no-op. Both remain `DEFER` / `unanswered`
+  with no label or test.
 - Keep `⚠` items flagged — never silently turn a suspected bug into a requirement; if the user
-  confirms it as a genuine bug, mark it `BUG`, set `DEFER` / `bug`, and do not bind a test.
-- For each `RATIFIED`/`CONFIRM-OBSERVED` outcome, choose:
-  - `MOVE` when phase 3 can freeze an exact aggregate covered/total increase;
-  - `LOCK` when a test should lock behavior without a coverage-increase claim;
-  - `DEFER` only with concrete `seam`, `unreachable`, `boilerplate`, or `compiler-noise` evidence.
-  Set `[spec]` for RATIFIED MOVE/LOCK and `[characterization]` for CONFIRM-OBSERVED MOVE/LOCK.
-- Add stable `ratification` evidence for the user's decisions and reference it from each affected
-  scenario/outcome. Never make the manifest self-ratify or leave evidence orphaned.
-- **Write back to `.cursor/coverage/coverage-findings.md`** before moving on: any `OPEN`/deferred item, any
-  `⚠` the user confirms as a bug, and any `RATIFIED`/`CONFIRM-OBSERVED` decision already known to
-  remain without a phase-3 test (for example a blocked seam). This lets the *next* run over this
-  module consult instead of re-deriving these from scratch (Step 0).
+  confirms it as a genuine bug, mark `Status` `BUG` with a nonempty `Note`, which becomes
+  `DEFER` / `bug` and does not bind a test.
+- `apply-answers` sets `LOCK` (or classified `DEFER` for boilerplate / compiler-noise) for
+  confirmed scenarios. Do not invent `MOVE` counts here; `/cov-3-plan` can still upgrade `LOCK`
+  to `MOVE`.
+- `Note` maps to `scenarios[].answer`. For `CONFIRM-OBSERVED` / `RATIFIED` with an empty `Note`,
+  the answer defaults to `proposedBehavior` if set, otherwise `observedBehavior`.
 
-Then rerun `validate-manifest` and `render-scenarios` with the exact commands above. Report the
-promoted statuses/dispositions and stop on any validation error. Do not proceed to `/cov-3-plan`
-until the user decisions have been recorded, durable findings have been written, and the rerendered
-manifest view is valid.
+**Write back to `.cursor/coverage/coverage-findings.md`** before moving on: any `OPEN`/deferred
+item, any `⚠` the user confirms as a bug, and any `RATIFIED`/`CONFIRM-OBSERVED` decision already
+known to remain without a phase-3 test (for example a blocked seam). This lets the *next* run over
+this module consult instead of re-deriving these from scratch (Step 0).
+
+Do not proceed to `/cov-3-plan` until the user decisions have been applied, durable findings have
+been written, and the rerendered manifest view is valid.
 
 ## Guardrails
 - Logic only. If, after exclusions, the only uncovered code is boilerplate, say so plainly and

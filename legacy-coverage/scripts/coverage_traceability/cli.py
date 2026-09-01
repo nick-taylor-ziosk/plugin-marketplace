@@ -9,6 +9,7 @@ from typing import Any, Sequence
 
 from . import __version__
 from .analysis import build_analysis, validate_analysis
+from .answers import apply_answers
 from .errors import CovtraceError, InputError, ValidationError
 from .manifest import (
     initialize_manifest,
@@ -188,6 +189,32 @@ def _command_render_scenarios(args: argparse.Namespace) -> int:
     )
     write_markdown(output, render_scenarios(manifest))
     print(f"rendered {output_logical}")
+    return EXIT_OK
+
+
+def _default_questionnaire_logical(manifest: dict[str, Any]) -> str:
+    return f".coverage-tmp/{manifest['run']['target']['slug']}.scenarios-qa.md"
+
+
+def _command_apply_answers(args: argparse.Namespace) -> int:
+    workspace = _workspace(args)
+    manifest, _, manifest_path, logical = _load_manifest(args.manifest, workspace)
+    _require_valid_manifest(manifest, logical_path=logical, test_plan_text=None)
+    questionnaire_logical = _default_questionnaire_logical(manifest)
+    questionnaire_path, questionnaire_logical = _expected_artifact_path(
+        workspace, args.questionnaire, questionnaire_logical
+    )
+    text, _ = read_utf8(questionnaire_path)
+    updated, count = apply_answers(
+        manifest,
+        text,
+        questionnaire_logical=questionnaire_logical,
+    )
+    _require_valid_manifest(updated, logical_path=logical, test_plan_text=None)
+    write_json(manifest_path, updated)
+    write_markdown(questionnaire_path, render_scenarios(updated))
+    print(f"applied {count} scenario answers: {logical}")
+    print(f"rendered {questionnaire_logical}")
     return EXIT_OK
 
 
@@ -475,6 +502,15 @@ def build_parser() -> argparse.ArgumentParser:
     scenarios.add_argument("--test-plan")
     scenarios.add_argument("--output")
     scenarios.set_defaults(handler=_command_render_scenarios)
+
+    answers = subparsers.add_parser(
+        "apply-answers",
+        help="apply Status/Note questionnaire answers into the manifest",
+    )
+    _add_workspace(answers)
+    answers.add_argument("--manifest", required=True)
+    answers.add_argument("--questionnaire")
+    answers.set_defaults(handler=_command_apply_answers)
 
     blocks = subparsers.add_parser(
         "render-plan-blocks",

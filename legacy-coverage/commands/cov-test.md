@@ -2,8 +2,9 @@
 
 This is the entry point for a five-phase workflow that turns branch-aware Cobertura coverage into
 high-quality, non-tautological unit tests. The editable v1 traceability manifest is the
-machine-readable authority; generated Markdown is a review view. The goal is not coverage for its
-own sake, but testing ratified behavior and surfacing bugs.
+machine-readable authority; generated Markdown is a review view except the questionnaire
+`Status` / `Note` lines, which become authority only after `covtrace apply-answers`. The goal is
+not coverage for its own sake, but testing ratified behavior and surfacing bugs.
 
 Confirm the target, run the phases in order, and **stop at every gate marked 🛑**. A valid manifest
 does not replace human ratification or prove that an agent-authored classification is semantically
@@ -33,7 +34,7 @@ Run from the target workspace root. Resolve the installed plugin files before an
    - Windows:
      `%USERPROFILE%\.cursor\plugins\cache\*\legacy-coverage\*\.cursor-plugin\plugin.json`
    Treat each manifest's plugin root (the parent of `.cursor-plugin`) as a candidate. Use one only
-   when its version is `0.2.1` and that same root contains `scripts/covtrace.py`, this command, and
+   when its version is `0.2.2` and that same root contains `scripts/covtrace.py`, this command, and
    `coverage-findings.template.md`. This shape excludes nested marketplace copies packaged under a
    different plugin. Do not silently select an older or ambiguous candidate.
 3. Call the resolved file by absolute path as `<COVTRACE>`. Do not copy it into the workspace.
@@ -43,7 +44,7 @@ Run from the target workspace root. Resolve the installed plugin files before an
 5. Run `<PYTHON> <COVTRACE> --version`. Stop if discovery or the version check fails. Every later
    call is mandatory, uses this same script/launcher pair, and passes `--workspace "."`.
 
-The plugin version (`0.2.1`), manifest schema version (`1`), and covtrace program version are
+The plugin version (`0.2.2`), manifest schema version (`1`), and covtrace program version are
 separate version domains.
 
 ## Setup (automatic, once per workspace)
@@ -79,7 +80,7 @@ For `<Target>` equal to the confirmed slug:
 
 - `.coverage-tmp/cobertura.baseline.xml` and `.coverage-tmp/cobertura.after.xml` — bound inputs.
 - `.coverage-tmp/<Target>.traceability.v1.json` — editable machine authority for the run.
-- `.coverage-tmp/<Target>.scenarios-qa.md` — generated, read-only questionnaire.
+- `.coverage-tmp/<Target>.scenarios-qa.md` — generated questionnaire; only `Status` / `Note` are human-editable.
 - `.coverage-tmp/<Target>.testplan.md` — rich human-authored plan with validated covtrace blocks.
 - `.coverage-tmp/<Target>.coverage-analysis.v1.json` — generated analysis authority.
 - `.coverage-tmp/<Target>.diff.md` — generated, read-only analysis view.
@@ -91,7 +92,7 @@ in the manifest. Never put timestamps, absolute paths, credentials, or host-spec
 | # | Command | Mandatory manifest/CLI transition | Gate |
 |---|---|---|---|
 | 1 | `/cov-1-pull` | `init` → `baseline`; `validate-manifest` | — |
-| 2 | `/cov-2-scenarios-qa` | edit → `scenarios`; validate and `render-scenarios` before and after answers | 🛑 user ratifies |
+| 2 | `/cov-2-scenarios-qa` | edit → `scenarios`; `render-scenarios`, user fills `Status`/`Note`, `apply-answers` | 🛑 user ratifies |
 | 3 | `/cov-3-plan` | author narrative + rendered blocks; `validate-test-plan`; after approval bind digests → `plan` | 🛑 user approves plan |
 | 4 | `/cov-4-implement` | prevalidate; record actual bindings/test-run evidence → `implementation`; revalidate | 🛑 review failing asserts |
 | 5 | `/cov-5-diff` | bind after report → `analysis`; `analyze` and `validate-analysis`; refine or clean up | 🛑 user accepts cleanup |

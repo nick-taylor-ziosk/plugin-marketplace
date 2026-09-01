@@ -18,14 +18,17 @@ One run uses these versioned files:
 - `.coverage-tmp/<Target>.traceability.v1.json` — editable machine authority for scenarios,
   ratification, coverage targets, test bindings, evidence, and seams.
 - `.coverage-tmp/<Target>.coverage-analysis.v1.json` — deterministic analyzer result.
-- `.coverage-tmp/<Target>.scenarios-qa.md` — generated, read-only human view.
+- `.coverage-tmp/<Target>.scenarios-qa.md` — generated human view. Only the `Status` and `Note`
+  lines under each question are human-editable.
 - `.coverage-tmp/<Target>.testplan.md` — human-authored plan whose marker-delimited traceability
   blocks are validated against the manifest.
 - `.coverage-tmp/<Target>.diff.md` — generated, read-only human view of the analysis.
 
-At the scenario gate, humans answer in chat or provide explicit field values; the agent updates the
-manifest, validates it, and re-renders the questionnaire. Edits to generated Markdown are never
-treated as authority.
+At the scenario gate, humans fill the `Status` and `Note` lines in the generated questionnaire
+(or answer in chat as a fallback). `covtrace apply-answers` writes those two lines into the
+manifest, validates it, and re-renders the questionnaire. Questionnaire prose is a projection;
+**only** those two answer lines are human-editable, and only after `apply-answers` do they become
+authority.
 
 All v1 JSON documents contain integer `schemaVersion: 1`. Readers must reject an unsupported
 version rather than attempting a best-effort interpretation. A future incompatible contract gets a

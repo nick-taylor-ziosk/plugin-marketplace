@@ -15,8 +15,10 @@ from support import (
     LEGACY_ROOT,
     MANIFEST_FIXTURES,
     load_json,
+    make_scenario_manifest,
 )
 
+from coverage_traceability.manifest import canonicalize_manifest
 from coverage_traceability.serialization import stable_json_bytes
 
 
@@ -253,6 +255,70 @@ class CliEndToEndTests(unittest.TestCase):
 
         self.assertEqual(0, result.returncode, result.stderr.decode())
         self.assertIn(b"valid manifest", result.stdout)
+
+    def test_apply_answers_round_trip(self) -> None:
+        manifest_logical = ".coverage-tmp/Matrix.traceability.v1.json"
+        questionnaire_logical = ".coverage-tmp/Matrix.scenarios-qa.md"
+        (self.workspace / manifest_logical).write_bytes(
+            stable_json_bytes(
+                canonicalize_manifest(
+                    make_scenario_manifest(
+                        status="OPEN",
+                        disposition="DEFER",
+                        label=None,
+                        defer_reason="unanswered",
+                    )
+                )
+            )
+        )
+
+        rendered = self.run_cli("render-scenarios", "--manifest", manifest_logical)
+        self.assertEqual(0, rendered.returncode, rendered.stderr.decode())
+
+        path = self.workspace / questionnaire_logical
+        text = path.read_text(encoding="utf-8")
+        text = text.replace("- Status: OPEN", "- Status: CONFIRM-OBSERVED", 1)
+        text = text.replace("- Note:", "- Note: Keep current behavior.", 1)
+        path.write_bytes(text.encode("utf-8"))
+
+        applied = self.run_cli("apply-answers", "--manifest", manifest_logical)
+        self.assertEqual(0, applied.returncode, applied.stderr.decode())
+        self.assertIn(b"applied 1 scenario answers", applied.stdout)
+
+        updated = load_json(self.workspace / manifest_logical)
+        self.assertEqual("CONFIRM-OBSERVED", updated["scenarios"][0]["status"])
+        self.assertEqual("Keep current behavior.", updated["scenarios"][0]["answer"])
+        self.assertEqual("LOCK", updated["semanticOutcomes"][0]["disposition"])
+        rerendered = path.read_text(encoding="utf-8")
+        self.assertIn("- Status: CONFIRM-OBSERVED", rerendered)
+        self.assertIn("- Note: Keep current behavior.", rerendered)
+
+    def test_apply_answers_bug_without_note_exit_two(self) -> None:
+        manifest_logical = ".coverage-tmp/Matrix.traceability.v1.json"
+        questionnaire_logical = ".coverage-tmp/Matrix.scenarios-qa.md"
+        (self.workspace / manifest_logical).write_bytes(
+            stable_json_bytes(
+                canonicalize_manifest(
+                    make_scenario_manifest(
+                        status="OPEN",
+                        disposition="DEFER",
+                        label=None,
+                        defer_reason="unanswered",
+                    )
+                )
+            )
+        )
+        rendered = self.run_cli("render-scenarios", "--manifest", manifest_logical)
+        self.assertEqual(0, rendered.returncode, rendered.stderr.decode())
+        path = self.workspace / questionnaire_logical
+        text = path.read_text(encoding="utf-8").replace(
+            "- Status: OPEN", "- Status: BUG", 1
+        )
+        path.write_bytes(text.encode("utf-8"))
+
+        applied = self.run_cli("apply-answers", "--manifest", manifest_logical)
+        self.assertEqual(2, applied.returncode)
+        self.assertIn(b"ANSWER_BUG_NOTE_REQUIRED", applied.stderr)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # Legacy Coverage
 
-Legacy Coverage 0.2.1 is a five-phase, coverage-driven unit-test workflow for the legacy C++
+Legacy Coverage 0.2.2 is a five-phase, coverage-driven unit-test workflow for the legacy C++
 codebase (Catch2 + Trompeloeil). It combines human-ratified behavior with a versioned traceability
 manifest and deterministic Cobertura analysis. The goal is not coverage for its own sake; it is to
 lock real behavior, expose bugs, and make every coverage claim auditable.
@@ -17,8 +17,8 @@ lock real behavior, expose bugs, and make every coverage claim auditable.
   standards, including MSVC-safe Catch2 invocation (no pointer-to-member tables inside
   section macros).
 - **Traceability CLI** (`scripts/covtrace.py`) — dependency-free, installed-layout-safe Python
-  entry point for manifest validation, deterministic rendering, marker validation, approval
-  digests, and exact Cobertura analysis.
+  entry point for manifest validation, deterministic rendering, questionnaire answer application,
+  marker validation, approval digests, and exact Cobertura analysis.
 - **Published schemas** (`schemas/*.v1.schema.json`) — v1 interchange shapes for manifests and
   analyses.
 - **Contract documentation** (`docs/TRACEABILITY.md`) — cross-record invariants, path mapping,
@@ -49,7 +49,7 @@ search for candidate plugin manifests at:
   `%USERPROFILE%\.cursor\plugins\cache\*\legacy-coverage\*\.cursor-plugin\plugin.json`
 
 The candidate root is the parent of `.cursor-plugin`. Use the root whose manifest is version
-`0.2.1` and that also contains `scripts/covtrace.py`, the invoked command, and
+`0.2.2` and that also contains `scripts/covtrace.py`, the invoked command, and
 `coverage-findings.template.md`. This plugin-name/revision shape avoids accidentally selecting a
 nested marketplace copy bundled under another plugin. Do not choose an arbitrary stale cache entry
 when multiple candidates remain. Invoke the resolved script by absolute path and pass `--workspace`
@@ -87,7 +87,7 @@ One accepted run uses:
 
 - `.coverage-tmp/cobertura.baseline.xml`
 - `.coverage-tmp/<Target>.traceability.v1.json` — editable machine authority
-- `.coverage-tmp/<Target>.scenarios-qa.md` — generated read-only view
+- `.coverage-tmp/<Target>.scenarios-qa.md` — generated view; only `Status` / `Note` are human-editable
 - `.coverage-tmp/<Target>.testplan.md` — human-authored narrative with validated marker blocks
 - `.coverage-tmp/cobertura.after.xml`
 - `.coverage-tmp/<Target>.coverage-analysis.v1.json` — generated machine authority
@@ -135,7 +135,9 @@ determinism and full end-to-end CLI verification belong to the dedicated test ph
 2. Derive assertions from ratified behavior, never implementation alone.
 3. Test through public surfaces.
 4. Never weaken a failing `[spec]` assertion to match code.
-5. Treat generated scenario/diff Markdown as read-only and validate every test-plan marker.
+5. Treat generated scenario/diff Markdown as a projection. Only the questionnaire `Status` / `Note`
+   lines are human-editable, and only after `covtrace apply-answers` do they become authority.
+   Validate every test-plan marker.
 6. Preserve unresolved, bug, seam, unreachable, and tooling findings in
    `.cursor/coverage/coverage-findings.md` without ephemeral manifest IDs.
 7. Never commit `.coverage-tmp/`; remove it only after accepted cleanup.

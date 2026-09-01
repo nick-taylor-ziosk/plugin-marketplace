@@ -39,7 +39,7 @@ $headers = @{ Authorization = "Basic $tok" }
    cache-aware discovery now:
    - resolve `scripts/covtrace.py` and `coverage-findings.template.md` from the same installed
      `legacy-coverage` plugin root (search the Cursor plugin cache when direct lookup fails; prefer
-     sibling plugin version `0.2.1`, and stop on an ambiguous/older match);
+     sibling plugin version `0.2.2`, and stop on an ambiguous/older match);
    - select Python 3.10+ (`python`, with Windows fallback `py -3`, or `python3` where appropriate),
      run `<PYTHON> <COVTRACE> --version`, and retain that exact launcher/script pair;
    - seed `.cursor/coverage/coverage-findings.md` only when absent and never overwrite it.

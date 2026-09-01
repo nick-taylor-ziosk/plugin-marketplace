@@ -21,6 +21,10 @@ def _location(location: dict[str, Any]) -> str:
     return f"{location['repositoryId']}:{location['file']}:{line}"
 
 
+def _single_line(value: str) -> str:
+    return value.replace("\r\n", " ").replace("\n", " ").replace("\r", " ")
+
+
 def _append_scenario(
     lines: list[str],
     scenario: dict[str, Any],
@@ -28,18 +32,19 @@ def _append_scenario(
     targets: dict[str, dict[str, Any]],
 ) -> None:
     flags = f" ({', '.join(sorted(scenario['flags']))})" if scenario["flags"] else ""
+    note = "" if scenario["answer"] is None else _single_line(scenario["answer"])
     lines.extend(
         [
             f"### {scenario['id']} — {scenario['title']}{flags}",
             f"- Authority/status: `{scenario['authority']}` / `{scenario['status']}`",
             f"- Observed: {scenario['observedBehavior']}",
             f"- Question: {scenario['question']}",
+            f"- Status: {scenario['status']}",
+            f"- Note:{f' {note}' if note else ''}",
         ]
     )
     if scenario["proposedBehavior"] is not None:
         lines.append(f"- Proposed: {scenario['proposedBehavior']}")
-    if scenario["answer"] is not None:
-        lines.append(f"- Answer: {scenario['answer']}")
     lines.append(f"- Evidence: {', '.join(f'`{item}`' for item in sorted(scenario['evidenceIds']))}")
     lines.append("- Semantic outcomes:")
     for outcome in outcomes:
@@ -88,7 +93,8 @@ def render_scenarios(manifest: dict[str, Any]) -> str:
     lines = [
         f"# Coverage scenarios: {manifest['run']['target']['name']}",
         "",
-        "> Generated from the v1 traceability manifest. Read-only; record decisions in the manifest.",
+        "> Generated from the v1 traceability manifest except the `Status` and `Note` lines "
+        "under each question. Fill those two lines, then apply with `covtrace apply-answers`.",
         "",
         f"- Run: `{manifest['run']['id']}`",
         f"- Branch: `{manifest['run']['branch']}`",

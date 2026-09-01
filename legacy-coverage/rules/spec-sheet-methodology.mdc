@@ -8,8 +8,9 @@ alwaysApply: false
 When building a behavioral spec sheet (to drive unit tests), follow this. This rule
 is operationalized step-by-step by the `.cursor/commands/cov-*` workflow (see
 `/cov-test` for the orchestrator). That workflow stores decisions in
-`.coverage-tmp/<Target>.traceability.v1.json`; generated scenario/diff Markdown is a read-only
-review view.
+`.coverage-tmp/<Target>.traceability.v1.json`; generated scenario/diff Markdown is a projection.
+The questionnaire's `Status` / `Note` lines are the only human-editable generated fields, and they
+become authority only after `covtrace apply-answers`.
 
 ## Core principle
 Code produces only **descriptive** statements ("what the code does"). A spec is **normative** ("what it should do"). Deriving a spec from code and testing it = a tautology (a change-detector, not a spec). Read code as **evidence**, but treat findings as **candidates** that an owner must **ratify** before they become spec.
@@ -19,9 +20,10 @@ that IDs, references, status/disposition combinations, input bindings, and appro
 internally consistent. It does **not** prove that an agent-authored predicate, outcome, branch kind,
 expected behavior, or seam classification is true.
 
-For `/cov-*`, edit the manifest and regenerate `<Target>.scenarios-qa.md`; never treat edits to the
-generated questionnaire as answers. Capture human decisions in chat or explicit fields, record
-them as structured manifest status/answer plus `ratification` evidence, validate, then rerender.
+For `/cov-*`, the manifest remains authority. Fill `Status` / `Note` under each question in
+`<Target>.scenarios-qa.md`, then run `covtrace apply-answers`. Chat remains a fallback. Never treat
+the rest of the generated questionnaire as answers. `apply-answers` records structured manifest
+status/answer plus `ratification` evidence, validates, then rerenders.
 
 ## Per question: decompose, then tag
 Split each question into two lines — **Does** (mechanical: what the code does) and **Should?**
@@ -82,11 +84,14 @@ Prefer observable outcomes (return value, event, state, wire request/response). 
    one target per physical locator; several outcomes/tests may share it.
 4. Classify each with the litmus → Authority + Status; pre-answer with `PROPOSED` + citation when a
    confident `TEST`/`VENDOR`/`INFERRED` source exists.
-5. Validate and render the read-only questionnaire. Escalate high-stakes mechanics even if obvious;
-   batch `OPEN`/`PROPOSED` items per owner and stop for ratification.
-6. On owner confirmation, flip `OPEN`/`PROPOSED` to
-   `CONFIRM-OBSERVED`/`RATIFIED`/`BUG`, add ratification evidence, choose an allowed disposition,
-   validate, rerender, and persist unresolved items as self-contained findings.
+5. Validate and render the questionnaire. Escalate high-stakes mechanics even if obvious;
+   batch `OPEN`/`PROPOSED` items per owner and stop for ratification. The human fills `Status` /
+   `Note` in that file (chat remains a fallback), then `apply-answers` writes them into the
+   manifest.
+6. On owner confirmation via `apply-answers` (or equivalent chat fallback), flip `OPEN`/`PROPOSED`
+   to `CONFIRM-OBSERVED`/`RATIFIED`/`BUG`, add ratification evidence, inherit an allowed
+   disposition (`LOCK` or classified `DEFER`; `MOVE` remains a plan-phase decision), validate,
+   rerender, and persist unresolved items as self-contained findings.
 7. Build the rich human test plan from eligible outcomes. Render its canonical covtrace blocks,
    validate every block, and bind explicit user approval to both the manifest projection and
    LF-normalized plan digest.

@@ -12,7 +12,7 @@ conflating aggregate coverage movement with semantic test execution.
 
 ## Steps
 0. **Resolve and prevalidate traceability state.** If invoked directly, perform `/cov-test`'s
-   cache-aware discovery: resolve the installed plugin version `0.2.1`
+   cache-aware discovery: resolve the installed plugin version `0.2.2`
    `scripts/covtrace.py` (search the Cursor plugin cache when needed), require Python 3.10+, run
    `--version`, and retain the same `<PYTHON> <COVTRACE>` pair. Work from the target workspace root
    and pass `--workspace "."`.

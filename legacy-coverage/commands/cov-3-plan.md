@@ -8,13 +8,15 @@ compiled in `/cov-4-implement`.
 ## Inputs
 - `.coverage-tmp/<Target>.traceability.v1.json` in valid `scenarios` phase, with the user's
   decisions recorded as structured status/answer/disposition/evidence.
-- `.coverage-tmp/<Target>.scenarios-qa.md`, freshly generated from that manifest and read-only.
+- `.coverage-tmp/<Target>.scenarios-qa.md`, freshly generated from that manifest. Only the
+  `Status` / `Note` lines are human-editable, and only after `apply-answers` do they become
+  authority.
 - Rules: `.cursor/rules/test-generation-standards.mdc` and
   `.cursor/rules/spec-sheet-methodology.mdc`.
 
 ## Steps
 0. **Resolve and prevalidate tooling/state.** If invoked directly, perform `/cov-test`'s
-   cache-aware discovery: resolve the installed plugin version `0.2.1`
+   cache-aware discovery: resolve the installed plugin version `0.2.2`
    `scripts/covtrace.py`, require Python 3.10+, run `--version`, and retain the same
    `<PYTHON> <COVTRACE>` pair. Work from the target workspace root and pass `--workspace "."`.
 
@@ -24,8 +26,8 @@ compiled in `/cov-4-implement`.
    ```
 
    Stop if validation/rendering fails, if the manifest is not in `scenarios`, or if phase-2
-   ratification/findings write-back is incomplete. Never use edits in the generated questionnaire
-   as authority.
+   ratification/findings write-back is incomplete. Questionnaire prose is a projection; do not treat
+   unapplied `Status`/`Note` edits as authority.
 1. Use **status and disposition** to decide what may be tested:
    - `RATIFIED` (confirmed/answered, including confirmed `PROPOSED` items) → a `[spec]` test
      (expected value comes from the ratified answer).
