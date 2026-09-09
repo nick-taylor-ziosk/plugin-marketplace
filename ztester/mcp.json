@@ -1,0 +1,9 @@
+{
+  "ztester": {
+    "command": "python",
+    "args": ["-m", "ztester_mcp.server"],
+    "env": {
+      "ZTESTER_APPIUM_URL": "http://127.0.0.1:4723"
+    }
+  }
+}

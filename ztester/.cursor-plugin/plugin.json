@@ -1,0 +1,17 @@
+{
+  "name": "ztester",
+  "version": "0.1.0",
+  "description": "Drive Ziosk tablets/emulators through the ztester Appium UiAutomator2 MCP: observe hierarchies, semantic taps, legacy DUI automation via the accessibility compat build.",
+  "author": {
+    "name": "Ryan Vyas"
+  },
+  "keywords": [
+    "appium",
+    "uiautomator2",
+    "android",
+    "emulator",
+    "ui-automation",
+    "ziosk"
+  ],
+  "skills": "skills/"
+}

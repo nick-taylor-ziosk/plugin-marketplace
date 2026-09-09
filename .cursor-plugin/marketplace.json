@@ -46,6 +46,16 @@
       "name": "ticket-closeout",
       "source": "ticket-closeout",
       "description": "Drafts a finished-ticket closeout (root cause, fix, unit tests, device verification, conclusion) from the branch and optional device evidence, then posts it as one review-gated Jira comment."
+    },
+    {
+      "name": "ztester",
+      "source": "ztester",
+      "description": "Drive Ziosk tablets/emulators through the ztester Appium UiAutomator2 MCP, including the legacy DUI accessibility compat build."
+    },
+    {
+      "name": "ziosk-emulator",
+      "source": "ziosk-emulator",
+      "description": "Boot and configure a stock AOSP emulator as a Ziosk zapp test rig, with one-command environment setup."
     }
   ]
 }
