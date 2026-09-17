@@ -127,3 +127,9 @@ Invoke it from Agent chat:
 ```text
 /ticket-closeout
 ```
+
+### Ziosk Emulator
+
+Named-profile Plan/Apply/Verify workflows for a stock AOSP Ziosk emulator (`Bootstrap`, `LoadContent`, `Dining`, `Demo`, `Build`, `Install`, `RestartZapp`, `VerifyEnvironment`, plus two-phase RN proof). Approval and ztester phases remain; this is not one-command dining-ready. Preview with `-PlanOnly`. Primary examples use `-DepotEntry <entry>`. Content-only load is `-Profile LoadContent`; approved restart is `-Profile RestartZapp` and is not embedded in Dining or Install.
+
+Scriptless-install health check (no emulator/ADB): `scripts\Test-ZioskEmulatorInstall.ps1`.

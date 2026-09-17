@@ -1,7 +1,7 @@
 {
   "name": "ziosk-emulator",
-  "version": "0.2.0",
-  "description": "Boot a stock AOSP emulator as a dining-ready Ziosk rig: dual-root content bind, x86 zApp/rnzapp builds, nohup stall fix, Appium bootstrap.",
+  "version": "0.3.0",
+  "description": "Named-profile Plan/Apply/Verify workflows for a stock AOSP Ziosk emulator. Approval and ztester phases remain; this is not one-command dining-ready.",
   "author": {
     "name": "Ryan Vyas"
   },

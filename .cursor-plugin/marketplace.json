@@ -55,7 +55,7 @@
     {
       "name": "ziosk-emulator",
       "source": "ziosk-emulator",
-      "description": "Boot and configure a stock AOSP emulator as a Ziosk zapp test rig, with one-command environment setup."
+      "description": "Named-profile Plan/Apply/Verify workflows for a stock AOSP Ziosk emulator. Approval and ztester phases remain; not one-command dining-ready."
     }
   ]
 }

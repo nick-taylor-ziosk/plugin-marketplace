@@ -9,21 +9,61 @@ Emulator-only. Push a slim `C:\system_depot\<entry>` tree to `/data/ziosk` and b
 
 Do **not** use generic `push-device-content` for this path — it does not bind-mount.
 
-Prefer the scripted path when possible:
+## Plugin root (required before any script)
+
+Cursor loads this skill from an **absolute `SKILL.md` path**. That path is the only supported start. Do not assume the shell is already at the plugin root. Do not invent environment variables. Cursor expands `${CURSOR_PLUGIN_ROOT}` in `mcp.json` only; it is not a stable skill or shell variable.
+
+1. Take the absolute path of **this** `SKILL.md` as loaded by Cursor. Relative skill or from-path values are rejected even if they would resolve from the current directory. Collapse `.` / `..` on that absolute path before walking; do not follow reparse points.
+2. Walk parent directories until `.cursor-plugin/plugin.json` exists. Use the **first** manifest found. Parse JSON; `name` must be exactly `ziosk-emulator`. If the name differs, **stop** — do not walk into a marketplace or another plugin.
+3. Confirm these files exist under that directory (`<plugin-root>`):
+   - `scripts\Start-ZioskTestEnv.ps1`
+   - `scripts\Build-ZioskX86Apks.ps1`
+   - `scripts\Test-ZioskEmulatorInstall.ps1`
+   - `scripts\ZioskEmulator.Install.psm1`
+   - `scripts\ZioskEmulator.Workflow.psm1`
+4. Run the packaged-install health check by absolute path (do not `cd` first):
 
 ```powershell
-# From ziosk-emulator plugin root; DepotEntry is any C:\system_depot child.
-.\scripts\Start-ZioskTestEnv.ps1 -DepotEntry Cheddars
+powershell -NoProfile -File "<plugin-root>\scripts\Test-ZioskEmulatorInstall.ps1"
 ```
 
-That applies nohup + SELinux + slim push + bind. Manual steps below are the same recipe if the script is not used.
+5. Invoke the env script only as `"<plugin-root>\scripts\Start-ZioskTestEnv.ps1"`.
+
+If step 2, 3, or 4 fails, **stop**. This is a skill-only or broken install. Do not run `scripts\*.ps1` from the current directory. Do not copy scripts from another checkout unless the user asked.
+
+Tell the user:
+
+> ziosk-emulator is not installed as a complete Marketplace plugin (standalone skill copies contain only `SKILL.md` and have no scripts). Reinstall **ziosk-emulator** from **Customize → Plugins → frontend-plugin-marketplace**. After install, `.cursor-plugin/plugin.json` (`name`: `ziosk-emulator`) and `scripts\Start-ZioskTestEnv.ps1` must sit in the same plugin root. Then reload this skill and retry.
+
+Prefer the scripted path when possible. DepotEntry is any `C:\system_depot` child.
+
+```powershell
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile LoadContent -DepotEntry <entry>
+```
+
+`LoadContent` is the content-only profile: boot/reuse the exact AVD (may launch `emulator.exe`), root/nohup, transactional managed content, ensure/verify the root bind, then stop. It does not build or install APKs, write dining settings, grant permissions, start Appium/Metro, or claim dining_ready. Terminal state is `content_loaded_restart_required` (content is loaded; a user-approved `-Profile RestartZapp` may still be needed for apps to pick it up). Preview first with `-PlanOnly`. Do not use `-Profile Dining` for this skill. Manual steps below must not wipe or push into the live restaurant.
 
 ## Safety
 
 1. `adb devices -l`. Refuse model `Z600`. Lock serial `emulator-*` only (default `emulator-5554`).
 2. Every `adb` call uses `-s <emulator-serial>`.
 3. Never force-stop `com.ttm.zapp` or `com.ttm.rnzapp` without permission.
-4. Confirm overwrite before replacing `/data/ziosk`.
+4. Confirm overwrite before replacing managed `content/`, `settings/`, and optional root `Settings_Developer.xml`. The live `/data/ziosk` root stays. The scripted path stages, validates, then per-path switches; it does not wipe the live root or unmanaged state.
+
+## Transaction / recovery
+
+`Start-ZioskTestEnv.ps1 -DepotEntry` never moves or deletes the live `/data/ziosk` root and never pushes into live managed trees.
+
+1. Validate source structure and `/data` capacity first. Source traversal or read errors are fatal (do not undercount).
+2. Transact only the managed restaurant payload on the same filesystem as the resolved live root: required `content/`; `settings/` when the source has it or is intentionally empty; root `Settings_Developer.xml` only when the depot provides one. If the depot omits that file, leave the current device file untouched.
+3. Push those managed paths into a unique run-scoped staging tree beside the live root (`/data/ziosk.stage.<runid>` or `/data/media/0/ziosk.stage.<runid>` on the symlink topology). Fail before staging if any managed path cannot be renamed on the same filesystem.
+4. Validate required content plus source/destination file counts and bytes as far as adb/toybox permits. Snapshot unmanaged top-level sentinels (`databases/`, `logs/`, `localData/`, JetStream/APK-like entries, unknown roots) before any live managed rename.
+5. Activate with per-path same-filesystem rename and run-scoped backups under a safe sibling (`/data/ziosk.bak.<runid>/...`). Treat the three managed changes as one transaction. The live root stays. Do not tear down or recreate a healthy root bind merely to switch content subtrees; verify existing supported topology and root bind first, and establish a single bind only when missing.
+6. On any swap, verification, or bind/root verification failure: restore every previously active managed path/file, report the original failure and the rollback result, and never report ready with a mixed restaurant. Unmanaged root entries stay byte-for-byte.
+7. Delete this run's backup only after all managed paths, optional developer settings, triple-root identity, content presence, and unmanaged-state sentinel checks succeed. Clean this run's staging on failure. Do not delete other runs' staging or backup trees.
+8. Supported topologies: `/data/ziosk` as a real directory with `/data/media/0/ziosk` bind; `/data/ziosk` as a symlink into emulated storage (transact inside `/data/media/0/ziosk`, keep the symlink); and first-create of a missing root (create only managed paths under a stable root). If a safe atomic switch is impossible, fail before mutation. Repeated successful runs do not stack bind mounts.
+
+`-PushDevSettings` remains a separate F6 merge transaction. It fails closed: pull or XML parse failure preserves the device file; file-not-found may create defaults; transport/permission failure does not. XML is generated with `XmlWriter`/`XmlDocument`. Upload goes to a unique device staging path, is read back and checked, then replaces live `Settings_Developer.xml` with a backup. Missing previous file is a first-create. A depot-provided `Settings_Developer.xml` must survive the restaurant transaction so this later merge can read it.
 
 ## Recipe (fixed order)
 
@@ -48,7 +88,7 @@ adb -s emulator-5554 root
 adb -s emulator-5554 shell df /data
 ```
 
-Require enough free space for `content/` + `settings/` only. If userdata is under 10G and `/data` is already tight, abort and tell the user to recreate the AVD with 10G (see `run-ziosk-emulator`). Never push `jetstream/files` to "fix" missing media — those files should already be dereferenced inside `content/`.
+Require enough free space for a full staging copy of managed `content/` + `settings/` + optional root `Settings_Developer.xml` (source + 10%). Check capacity **before** any managed live rename. If userdata is under 10G and `/data` is already tight, abort and tell the user to recreate the AVD with 10G (see `run-ziosk-emulator`). Never push `jetstream/files` to "fix" missing media — those files should already be dereferenced inside `content/`. Never move or delete the live `/data/ziosk` root.
 
 ### 3. List depot entries and confirm
 
@@ -56,27 +96,13 @@ Require enough free space for `content/` + `settings/` only. If userdata is unde
 Get-ChildItem "C:\system_depot" -Directory | Select-Object Name
 ```
 
-Confirm source `C:\system_depot\<entry>` and that `/data/ziosk` will be replaced. When switching restaurants, wipe the old tree first so a leftover concept is not what the bind exposes:
+Confirm source `C:\system_depot\<entry>`. Do **not** `rm -rf` the live `/data/ziosk` tree. The script stages managed payload beside the live root, validates, then renames each managed path.
 
-```
-adb -s emulator-5554 shell "rm -rf /data/ziosk/content /data/ziosk/settings"
-```
+### 4. Slim stage (no jetstream/files)
 
-### 4. Slim push (no jetstream/files)
+Prefer `"<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile LoadContent -DepotEntry <entry>`. Manual equivalent: mkdir a unique `/data/ziosk.stage.<runid>` (or `/data/media/0/ziosk.stage.<runid>` on the symlink topology), push `content\.`, `settings\.`, and root `Settings_Developer.xml` there only when the depot has that file, then compare file counts and bytes. Activate only after that check, using per-path `mv` of live `content/`, `settings/`, and optional `Settings_Developer.xml` into `/data/ziosk.bak.<runid>/` and of each staged path onto the live name. Never `mv` the live root.
 
-```
-adb -s emulator-5554 shell "mkdir -p /data/ziosk/content /data/ziosk/settings"
-adb -s emulator-5554 push C:\system_depot\<entry>\content\. /data/ziosk/content/
-adb -s emulator-5554 push C:\system_depot\<entry>\settings\. /data/ziosk/settings/
-```
-
-If the entry has a root `Settings_Developer.xml`:
-
-```
-adb -s emulator-5554 push C:\system_depot\<entry>\Settings_Developer.xml /data/ziosk/Settings_Developer.xml
-```
-
-**Skip:** `jetstream/files`, `logs`, `log_storage`, `*.apk`.
+**Skip / preserve:** `jetstream/files`, `logs`, `log_storage`, `databases/`, `localData/`, `*.apk`, and any other unmanaged root entry.
 
 ### 5. Unify dual root
 
@@ -86,13 +112,9 @@ If `readlink /data/ziosk` already points at `sdcard/ziosk` (common on this AVD),
 adb -s emulator-5554 shell "stat -L -c %i /data/ziosk; stat -L -c %i /data/media/0/ziosk; stat -L -c %i /sdcard/ziosk"
 ```
 
-If `/data/ziosk` is a real directory, then:
+If `/data/ziosk` is a real directory and the bind is already COUNT=1 and unified, leave it. Establish a single bind only when missing. Do not tear down a healthy root bind merely to switch content subtrees. Do not `umount`/`mount` blindly — stacked binds are a failure.
 
-```
-adb -s emulator-5554 shell "umount /data/media/0/ziosk; mkdir -p /data/media/0/ziosk; mount --bind /data/ziosk /data/media/0/ziosk"
-```
-
-Prefer `.\scripts\Start-ZioskTestEnv.ps1 -DepotEntry <entry>` which chooses symlink vs bind.
+Prefer `"<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile LoadContent -DepotEntry <entry>` which chooses symlink vs bind, transacts managed paths only, and rolls back a failed switch.
 
 Spot-check a home-video file when `content/ssp` exists:
 
@@ -104,7 +126,7 @@ A Cheddars home video URL is `file:///data/ziosk/${@[filepath]}`. The file must 
 
 ### 6. Cold boot
 
-Bind-mount (and nohup / `setenforce 0`) do **not** survive cold boot. Re-run `.\scripts\Start-ZioskTestEnv.ps1 -DepotEntry <entry>` (or this recipe from step 1). Do not rebuild APKs just to restore the bind.
+Bind-mount (and nohup / `setenforce 0`) do **not** survive cold boot. Re-run `"<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile LoadContent -DepotEntry <entry>` (or this recipe from step 1). Do not rebuild APKs just to restore the bind.
 
 ## Failure modes
 
@@ -113,7 +135,7 @@ Bind-mount (and nohup / `setenforce 0`) do **not** survive cold boot. Re-run `.\
 | `video file that does not exist: /data/ziosk/...` | Content only on `/sdcard/ziosk` or bind missing | Re-run step 5; confirm inode |
 | Slideshow/home empty after push to `/data/ziosk` only | x86 zApp reads `/sdcard/ziosk/` | Bind is required |
 | `No space left on device` | Full depot / jetstream push | Slim push only; `df /data` |
-| Wrong restaurant after switch | Bound leftover `/data/ziosk` | Wipe then push (step 3) then bind |
+| Wrong restaurant after switch | Previous managed paths not switched atomically | Re-run the script; it stages then per-path renames and rolls back a failed switch |
 | Nested `content/content` | Pushed a folder named `content` into existing `content` | Push `content\.` into `/data/ziosk/content/` |
 
 ## Not this skill
