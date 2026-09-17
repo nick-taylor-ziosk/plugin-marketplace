@@ -1,7 +1,7 @@
 {
   "name": "ziosk-device-content",
-  "version": "0.1.0",
-  "description": "Inspects and transfers explicitly requested Ziosk tablet content through targeted, review-gated ADB workflows.",
+  "version": "0.2.0",
+  "description": "Targeted and full-depot ADB pull/push for Ziosk tablet content, plus /data/ziosk storage reference. Serial-locked; skips jetstream/files by default.",
   "author": {
     "name": "Ziosk Frontend"
   },
@@ -11,5 +11,6 @@
     "adb",
     "device-content",
     "jetstream"
-  ]
+  ],
+  "skills": "skills/"
 }

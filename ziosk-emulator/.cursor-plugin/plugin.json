@@ -1,7 +1,7 @@
 {
   "name": "ziosk-emulator",
-  "version": "0.1.0",
-  "description": "Boot and configure a stock AOSP emulator as a Ziosk zapp test rig: content, demo mode, nohup stall fix, Appium compatibility, one-command env setup.",
+  "version": "0.2.0",
+  "description": "Boot a stock AOSP emulator as a dining-ready Ziosk rig: dual-root content bind, x86 zApp/rnzapp builds, nohup stall fix, Appium bootstrap.",
   "author": {
     "name": "Ryan Vyas"
   },
@@ -10,7 +10,7 @@
     "avd",
     "android",
     "zapp",
-    "demo-mode",
+    "rnzapp",
     "appium",
     "ziosk"
   ],

@@ -1,7 +1,17 @@
 # Ziosk Device Content
 
-Provides targeted ADB inspection, pull, and push workflows for Ziosk tablet content.
+ADB inspection, targeted transfer, and full-depot pull/push for Ziosk tablet content.
 
-The plugin understands `/data/ziosk`, JetStream symlinks, and `C:\system_depot` snapshots. It transfers only paths the user requests and requires a reviewable, explicit plan before changing device or local content.
+## Skills
 
-It does not mirror a device, transfer APK blobs by default, switch device symlinks, or change permissions unless those actions are separately requested and approved.
+- `ziosk-device-content` — inspect and transfer **explicitly requested** paths. Review-gated before any mutation.
+- `push-device-content` — slim depot → `/data/ziosk` (`content/`, `settings/`, `Settings_Developer.xml`). Skips `jetstream/files`, `logs`, `log_storage`, `*.apk`.
+- `pull-device-content` — slim `/data/ziosk` → `C:\system_depot\<entry>`. Same skip list by default.
+- `ziosk-device-storage` — tablet tree reference. Emulator dual-root bind is **not** here; use `ziosk-emulator` skill `load-emulator-content`.
+
+## Defaults
+
+- Lock a serial from `adb devices -l`. Every later `adb` call uses `-s <serial>`. Never use bare `adb`.
+- Depot entries are any `C:\system_depot\*` child (`Cheddars`, `FogoPro`, `z_OliveGarden`).
+- Do not force-stop `com.ttm.zapp` or `com.ttm.rnzapp` without permission.
+- Do not transfer `jetstream/files` or APK blobs unless the user asks and approves the file list.

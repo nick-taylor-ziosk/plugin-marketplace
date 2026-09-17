@@ -1,48 +1,94 @@
 ---
 name: run-ziosk-emulator
-description: Run and configure a Ziosk zapp Android emulator — start the AVD, push content, launch zapp, enable demo mode, fix the nohup stall, and point POS at an agent. Use when the user says "run the emulator", "start the emulator", "set up zapp on emulator", "emulator demo mode", "boot the AVD", or wants a stock AOSP emulator ready for Ziosk zapp work.
+description: Run and configure a Ziosk zapp Android emulator — start the AVD, load content via load-emulator-content, build/install x86 APKs, fix the nohup stall, and point POS at an agent. Use when the user says "run the emulator", "start the emulator", "set up zapp on emulator", "emulator demo mode", "boot the AVD", or wants a stock AOSP emulator ready for Ziosk zapp work.
 ---
 
 # Run Ziosk Emulator
 
-Operate a stock AOSP Android emulator with Ziosk zapp (`com.ttm.zapp`). Verified on `emulator-5554` / `sdk_gphone_x86` (AVD `zapp-regression-api29-x86`).
+Operate a stock AOSP Android emulator with Ziosk zapp (`com.ttm.zapp`) and rnzapp (`com.ttm.rnzapp`). Verified on `emulator-5554` / `sdk_gphone_x86` (AVD `zapp-regression-api29-x86`).
+
+Do not use generic `push-device-content` for emulator dining setup. Content load is `load-emulator-content` (or `-DepotEntry` on the env script).
 
 ## Safety (read first)
 
-1. **Always target the emulator serial.** Use `adb -s emulator-5554` (or the actual emulator serial from `adb devices -l`). NEVER send commands to a physical Ziosk tablet unless the user explicitly asks. Physical tablets look like serial `5447414CB8BF`, model `Z600`; emulators look like `emulator-5554`, model `Android_SDK_built_for_x86` / `sdk_gphone_x86`.
-2. **NEVER force-stop / restart** `com.ttm.zapp` or `com.ttm.rnzapp` without explicit user permission. On real devices zapp is HOME; stopping it looks like a reboot. On emulator, zapp is NOT HOME — still ask before force-stop.
-3. **Confirm before overwriting** `/data/ziosk`. Never uninstall/reinstall Ziosk packages.
+1. **Always target the emulator serial.** `adb devices -l`, then `adb -s emulator-*`. NEVER send commands to a physical Ziosk tablet unless the user explicitly asks. Physical tablets: serial `544741…`, model `Z600`. Emulators: `emulator-5554`, model `Android_SDK_built_for_x86` / `sdk_gphone_x86`.
+2. **NEVER force-stop / restart** `com.ttm.zapp` or `com.ttm.rnzapp` without explicit user permission. On emulator, zapp is NOT HOME — still ask.
+3. Confirm before overwriting `/data/ziosk`. Never uninstall/reinstall Ziosk packages unless asked.
 
-Throughout this skill, prefix every `adb` call with `-s <emulator-serial>`. Examples below use `emulator-5554`.
+Throughout this skill, prefix every `adb` call with `-s <emulator-serial>`. Examples use `emulator-5554`.
 
-## Workflow
+## Fast path (fixed order)
+
+From the `ziosk-emulator` plugin root. Do not improvise Gradle or bind-mount one-liners.
+
+```powershell
+# 1–8: boot, nohup, SELinux, slim content, dual-root bind, x86 APKs, dining flags
+.\scripts\Start-ZioskTestEnv.ps1 -DepotEntry Cheddars -PushDevSettings -BuildX86Apks -InstallX86Apks
+
+# After the user approves a zapp restart (required so DUI re-enumerates rnzapp):
+.\scripts\Start-ZioskTestEnv.ps1 -RestartZapp
+
+# Then run this and tap a Cheddars OE / drinks tile during the 90s wait:
+.\scripts\Start-ZioskTestEnv.ps1 -RequireRnLaunch
+```
+
+`monkey` alone is **not** a restart. If zapp was already running when rnzapp was installed, DUI's static `RNMapping` is stale. After explicit permission, the restart is:
+
+```
+adb -s emulator-5554 shell am force-stop com.ttm.zapp
+adb -s emulator-5554 shell monkey -p com.ttm.zapp -c android.intent.category.LAUNCHER 1
+```
+
+or `-RestartZapp` on the env script (does not stop rnzapp).
+
+Pass/fail the env script already enforces:
+
+- `ro.kernel.qemu.avd_name` (fallback `ro.boot.qemu.avd_name`) == `zapp-regression-api29-x86`
+- `/data` >= 10G and free space > slim source when `-DepotEntry` is set
+- same inode on `/data/ziosk`, `/data/media/0/ziosk`, `/sdcard/ziosk` plus a content file on all three; dining flags (`-DepotEntry`, `-PushDevSettings`, `-InstallX86Apks`, `-BuildX86Apks`, `-RestartZapp`, `-RequireRnLaunch`) fail if `/data/ziosk/content` is empty
+- `pm path com.ttm.zapp` and `pm path com.ttm.rnzapp`
+- `com.ttm.rnzapp` has `READ_EXTERNAL_STORAGE` + `WRITE_EXTERNAL_STORAGE` granted (without this, rnzapp gets EACCES on `/storage/emulated/0/ziosk` and immediately bounces OE back to legacy)
+- no logcat `Attempting to play video file that does not exist: /data/ziosk/`
+- after `-RestartZapp`: `com.ttm.zapp/.ZActivity`
+- after `-RequireRnLaunch`: `Launching External Application` + `com.ttm.rnzapp`
+
+POS: `-PosAddress host:port` with `-PushDevSettings`. Appium: `appium` on PATH, else `npx --yes appium`, else `-AppiumCmd`.
+
+Dining flags written by `-PushDevSettings` (no `-DemoMode`): `Global.DemoMode=false`, `global.RN.orderentry.enabled=true`, `RN.orderentry.enabled=true`. Pass `-DemoMode` only when the user asked for demo overlay.
+
+**Cold boot:** re-run `Start-ZioskTestEnv.ps1` (nohup + `setenforce 0` + content bind). Do not rebuild APKs.
+
+If Appium is already up and content/APKs are already installed:
+
+```powershell
+.\scripts\Start-ZioskTestEnv.ps1 -PushDevSettings
+```
+
+## Workflow (when not using the one-shot)
 
 ### 1. Discover and start the AVD
-
-Emulator is often not on PATH. Prefer the SDK binary:
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -list-avds
 ```
 
-AVDs on this machine (may differ elsewhere):
+Verified name: `zapp-regression-api29-x86`. Also seen: `zapp-regression-api24-x86`. **Do not assume the AVD exists.** If missing, create it (this is not automatic):
 
-- `zapp-regression-api29-x86` (typical / verified today)
-- `zapp-regression-api24-x86`
+```powershell
+$sdk = "$env:LOCALAPPDATA\Android\Sdk"
+& "$sdk\cmdline-tools\latest\bin\sdkmanager.bat" "system-images;android-29;google_apis;x86"
+& "$sdk\cmdline-tools\latest\bin\avdmanager.bat" create avd -n zapp-regression-api29-x86 -k "system-images;android-29;google_apis;x86" --device "pixel_c" --force
+```
 
-Start:
+Then set `disk.dataPartition.size=10G` in `%USERPROFILE%\.android\avd\zapp-regression-api29-x86.avd\config.ini`.
+
+Start **without** `-writable-system` (day-to-day):
 
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd zapp-regression-api29-x86
 ```
 
-For a permanent `/system` nohup install (see step 5), start with `-writable-system` — remount alone is not enough on a stock AVD:
-
-```powershell
-& "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd zapp-regression-api29-x86 -writable-system
-```
-
-Day-to-day: prefer the bind-mount overlay in step 5 (no special start flags).
+`Start-ZioskTestEnv.ps1` boots this AVD if the serial is absent; if the AVD name is missing it **fails** and prints the same create commands.
 
 Confirm:
 
@@ -50,140 +96,118 @@ Confirm:
 adb devices -l
 ```
 
-Expect a line like `emulator-5554 ... model:Android_SDK_built_for_x86`. If a physical tablet is also attached, use only the emulator serial.
+Expect `emulator-5554 ... model:Android_SDK_built_for_x86`. If a Z600 is also attached, use only the emulator serial.
+
+Do not assume `com.ttm.zapp` is installed. If missing, run `.\scripts\Build-ZioskX86Apks.ps1 -Install`.
 
 ### 2. Load content
 
-`adb root` FIRST — push to `/data/ziosk` fails with Permission denied otherwise:
+Follow sibling skill `load-emulator-content`, or:
 
+```powershell
+.\scripts\Start-ZioskTestEnv.ps1 -DepotEntry <entry>
 ```
-adb -s emulator-5554 root
-adb -s emulator-5554 push C:\system_depot\z_<name>\. /data/ziosk/
+
+Depot folders are **any** `C:\system_depot\*` child (`Cheddars`, `FogoPro`, `z_OliveGarden`). Slim push only — no `jetstream/files`. Then bind `/data/ziosk` onto `/data/media/0/ziosk` and confirm matching inodes.
+
+### 3. Companion APKs
+
+Do not invent Gradle lines. Always:
+
+```powershell
+.\scripts\Build-ZioskX86Apks.ps1 -Install
 ```
 
-Ask which `z_*` folder, confirm overwrite, then push. Full push workflow: see sibling skill `push-device-content`.
+Pinned recipes inside that script:
 
-Note: `chmod -R 777 /data/ziosk/` is a **silent no-op** on the emulator's FUSE-backed mount (files stay `660`/`771`, group `sdcard_rw`). That is fine — do not chase permissions.
+| App | JAVA_HOME | Task | Artifact |
+|---|---|---|---|
+| zApp | JDK 11 (`C:\Program Files\OpenLogic\jdk-11.0.30.7-hotspot`) | `:Applications:zApp:assembleX86Debug` | `Applications\zApp\build\outputs\apk\x86\debug\zApp-x86-debug.apk` |
+| rnzapp | JDK 17 (`C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot`) | `assembleRelease -PreactNativeArchitectures=x86` + debug keystore; Gradle from a subst drive (R:/S:/…); then strip arm/x86_64 and resign | `android\app\build\outputs\apk\release\app-release-x86.apk` — x86-only (rejects fat/arm) and must contain `lib/x86/libreactnativequickcrypto.so`, `lib/x86/libcrypto.so`, `lib/x86/libhermes.so` |
 
-### 3. Launch zapp
+`-Install` is `adb -s emulator-* install -r` only. After any `com.ttm.*` install, **ask** to restart zapp so DUI re-enumerates preload (`IsAppRunning` / static `RNMapping` in `DUIAppInitializer.cpp`). Installing rnzapp while zapp is already running does **not** fix `GOTOAPP rnOrderEntry`.
 
-On a stock emulator, Nexus Launcher is HOME — zapp does **not** auto-start after install or force-stop. Launch explicitly:
+### 4. Concept flags
+
+| Concept | Home | Flags |
+|---|---|---|
+| Cheddars | Native SSP `HOMENoCheck` | `Global.DemoMode=false`, `global.RN.orderentry.enabled=true` (OE tiles still need rnzapp) |
+| FogoPro | `FrmAPKLauncher` → `rnstHome` | rnzapp required; no native home fallback |
+| Demo overlay | n/a | Pass `-DemoMode` only when asked. Dining path must not force DemoMode. |
+
+`-PushDevSettings` writes dining defaults unless `-DemoMode`.
+
+### 5. Launch or restart zapp
+
+Nexus Launcher is HOME — zapp does not auto-start.
+
+Cold launch (zapp not running):
 
 ```
 adb -s emulator-5554 shell monkey -p com.ttm.zapp -c android.intent.category.LAUNCHER 1
 ```
 
-Verify foreground:
+Restart after APK install or flag change — **only with user permission**:
 
 ```
-adb -s emulator-5554 shell "dumpsys activity activities | grep mResumedActivity"
+adb -s emulator-5554 shell am force-stop com.ttm.zapp
+adb -s emulator-5554 shell monkey -p com.ttm.zapp -c android.intent.category.LAUNCHER 1
 ```
 
-Expect `com.ttm.zapp/.ZActivity`.
+Expect `mResumedActivity` = `com.ttm.zapp/.ZActivity`. Do not force-stop `com.ttm.rnzapp` unless the user asked.
 
-### 4. Enable demo mode
+### 6. Fix the nohup stall
 
-Add this setting to `/data/ziosk/Settings_Developer.xml` inside the existing `<Settings>` block (create/push the file if missing):
+On AOSP emulators `/system/xbin/nohup` is missing. zapp retries `Stop com.ttm.rnzapp` ~20 times (~4.5 min splash). **Not a hang.**
 
-```xml
-<Setting>
-    <Name>Global.DemoMode</Name>
-    <Value>true</Value>
-    <DataType>bool</DataType>
-    <Description>Indicates if this device should be in demo mode or not.</Description>
-    <Attributes/>
-</Setting>
-```
-
-Then restart zapp **only with user permission** (force-stop + monkey relaunch). Verify in logcat:
-
-- `Demo mode on, disabling battery manager`
-- `Goto Module: DemoModeModule`
-
-### 5. Fix the nohup stall (biggest gotcha)
-
-On AOSP emulators `/system/xbin/nohup` is missing. zapp startup retries `Stop com.ttm.rnzapp` ~20 times at ~14s each (~4.5 min stuck on the Ziosk splash) before continuing. **This is not a hang.**
-
-**Do not use `adb remount`.** On this AOSP emulator remount fails (dm-verity / dm-2 read-only); `mount -o rw,remount /system` also fails. Remount attempts can drop the adb connection / soft-restart the emulator and kill zapp.
-
-**What works — bind-mount overlay** (verified on `emulator-5554`):
+`Start-ZioskTestEnv.ps1` applies this. Manual:
 
 ```
 adb -s emulator-5554 root
 adb -s emulator-5554 shell 'mkdir -p /data/local/tmp/xbin_new && cp -a /system/xbin/. /data/local/tmp/xbin_new/ && ln -sf /system/bin/toybox /data/local/tmp/xbin_new/nohup && mount --bind /data/local/tmp/xbin_new /system/xbin'
-```
-
-Verify (toybox provides the nohup applet; args pass through):
-
-```
 adb -s emulator-5554 shell "/system/xbin/nohup echo OK"
-```
-
-Expect `OK`.
-
-**SELinux caveat (required):** the bind source lives under `/data/local/tmp` (`shell_data_file` label), so zapp (`untrusted_app`) is denied execution — `avc: denied { read } ... lnk_file`, `error=13 Permission denied`, and the retry loop still runs. After bind-mounting, set permissive so zapp can execute the shim:
-
-```
 adb -s emulator-5554 shell setenforce 0
 ```
 
-Neither the bind mount nor permissive mode survives reboot. After every cold boot: re-run the bind-mount one-liner AND `setenforce 0`.
+Expect `OK`. **Do not use `adb remount`.** Bind + permissive do not survive reboot — re-run the env script.
 
-**Permanent option** (survives reboot): start the AVD with `-writable-system`, then `adb disable-verity`, reboot, `adb remount`, and write a real symlink into `/system/xbin` (`ln -sf /system/bin/toybox /system/xbin/nohup`). Prefer the bind-mount for day-to-day sessions.
-### 6. POS connectivity
+Permanent option (not default): start with `-writable-system`, `adb disable-verity`, reboot, remount, real `/system/xbin/nohup` symlink.
 
-Point POS Service at a POS Agent via `Settings_Developer.xml`:
+### 7. POS connectivity
 
-```xml
-<Setting>
-    <Name>dev.posaddressoverride</Name>
-    <Value>192.170.1.235:7720</Value>
-    <DataType>string</DataType>
-    <Description>POS Agent host:port override</Description>
-    <Attributes/>
-</Setting>
-```
+`-PushDevSettings` preserves an existing `dev.posaddressoverride` or writes `192.168.17.21:7720`. Use the address the user provides. Confirm: `Got version from POS Agent`.
 
-Use the agent address the user provides. Confirm in logcat: `Got version from POS Agent`.
-
-### 7. UI automation fallback
-
-Appium on `:4723` is often not running. Prefer raw adb:
+### 8. UI automation fallback
 
 ```
 adb -s emulator-5554 shell uiautomator dump /sdcard/uidump.xml
 adb -s emulator-5554 pull /sdcard/uidump.xml .
 adb -s emulator-5554 shell input tap X Y
-adb -s emulator-5554 shell input text "hello"
 adb -s emulator-5554 exec-out screencap -p > shot.png
 ```
 
 ## Troubleshooting
 
 ### Slow first load / stuck on splash (~4+ min)
-Missing `/system/xbin/nohup` — see step 5. Not a hang; either wait ~4.5 min or apply the bind-mount overlay.
+Missing `/system/xbin/nohup` — step 6 / env script.
 
-### Permission denied on push to /data/ziosk
-Run `adb -s emulator-5554 root` first, then retry the push.
+### Permission denied on `/data/ziosk`
+`adb -s emulator-5554 root` first.
 
-### zapp not foreground after install / relaunch
-Nexus Launcher is HOME. Use monkey launch (step 3), then check `mResumedActivity`.
+### zapp not foreground
+Nexus Launcher is HOME. Monkey launch (step 5).
 
-### Content / demo settings not picked up
-Restart zapp **only with user permission** (force-stop + monkey). Confirm Settings XML is under `/data/ziosk/`.
+### Content / video missing
+x86 zApp reads `/sdcard/ziosk/`; layouts use `/data/ziosk/`. Re-run bind (`load-emulator-content` or env script). Confirm matching inodes.
 
-### Wrong device targeted
-Re-run `adb devices -l`. Physical Ziosk = serial like `5447414CB8BF`, model `Z600`. Always `-s emulator-5554` (or current emulator serial).
+### OE tile blank / `Launching with: command = rnOrderEntry` and no `Found the app`
+rnzapp missing at DUI start, or `global.RN.orderentry.enabled` false. Install via `Build-ZioskX86Apks.ps1`, set flags, **ask** to restart zapp.
 
-### nohup fix lost after reboot
-Bind mount does not survive cold boot. Re-apply the step 5 one-liner. For a permanent fix: `-writable-system` + `adb disable-verity` + reboot + `adb remount` + real `/system/xbin/nohup` symlink. Do not attempt bare `adb remount` on a stock AVD — it fails and can soft-restart the emulator.
+### Wrong device
+`adb devices -l`. Always `-s emulator-*`.
 
-## Fast path
+### AVD missing
+Print the create commands in step 1. Do not download images without asking (long).
 
-For Appium / zTester sessions, prefer the idempotent bootstrap in zTester instead of running steps 1/5 piecemeal:
-
-```powershell
-# Plugin-bundled script (from the ziosk-emulator plugin root):
-.\scripts\Start-ZioskTestEnv.ps1 -PushDevSettings
-```
-
+### Full disk
+Do not push `jetstream/files`. Recreate AVD with 10G userdata if needed.
