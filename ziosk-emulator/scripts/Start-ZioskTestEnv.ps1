@@ -11,23 +11,28 @@
 
     Profiles (content-agnostic; pass -DepotEntry <entry>, never a hardcoded
     restaurant):
-      Bootstrap           — AVD, identity/root/nohup/bind/a11y/Appium; optional Metro
-      LoadContent         — boot/reuse AVD, root/nohup, transactional content, bind; stop
-      Dining              — full restaurant setup (APK build+install + dining settings); requires -DepotEntry
-      Demo                — Dining with DemoMode; requires -DepotEntry
+      Setup               — Boot, ensure APKs (build or reuse), Install, LoadContent,
+                            StartZapp, Verify. Requires -DepotEntry. No Appium,
+                            dining/RN settings merge, or RN proof.
+      Boot                — create/boot the named AVD and make it usable
+                            (root/nohup/SELinux/content-root are internals)
+      LoadContent         — Boot internals plus transactional depot content
       Build               — host APK build only; no emulator/Appium/content/settings
       Install             — provenance-validated APKs onto the selected AVD
-      RestartZapp         — approved zapp restart on an already-running AVD only
+      StartZapp           — launch zapp if stopped; approval gate for one force-stop
+                            restart if already running. Never stops rnzapp.
       VerifyEnvironment   — read-only baseline; acquires AVD lock but does not mutate
       BeginRnLaunchProof  — observation-only proof begin
       CompleteRnLaunchProof — consume token + ztester receipt
 
     Legacy switches still compile through the same plan. Ambiguous mixes are
-    rejected with migration guidance. -RestartZapp is never implied. Legacy
-    -RestartZapp alone maps to -Profile RestartZapp.
+    rejected with migration guidance. The old Dining switch set maps to Setup.
+    Old Demo maps to Setup with a DemoMode-is-settings-override note. Legacy
+    -RestartZapp alone maps to -Profile StartZapp.
 
-    Does NOT launch, force-stop, kill, or restart com.ttm.zapp / com.ttm.rnzapp
-    unless -RestartZapp is passed after explicit user permission.
+    Does NOT force-stop com.ttm.zapp unless StartZapp is the invoked profile
+    (approval) and zapp is already running. Never stops, restarts, installs,
+    or uninstalls com.ttm.rnzapp.
 
 .PARAMETER MetroWorktree
     Optional path to a React Native worktree. If set, starts Metro from that
@@ -40,16 +45,19 @@
     Global.DemoMode is false unless -DemoMode. Global.InactivityTimeout=99999.
 
 .PARAMETER Profile
-    Preferred Interface. ValidateSet: Bootstrap, LoadContent, Dining, Demo, Build,
-    Install, RestartZapp, VerifyEnvironment, BeginRnLaunchProof, CompleteRnLaunchProof.
+    Preferred Interface. ValidateSet: Setup, Boot, LoadContent, Build, Install,
+    StartZapp, VerifyEnvironment, BeginRnLaunchProof, CompleteRnLaunchProof.
+    Deprecated names Dining, Demo, Bootstrap, and RestartZapp are rejected with
+    migration guidance.
 
 .PARAMETER PlanOnly
     Emit a deterministic machine-readable plan and exit. No AVD, ADB, Appium,
     Gradle, content, settings, or process mutation. No connected device required.
 
 .PARAMETER DemoMode
-    Legacy opt-in. Rejected with -Profile Dining (use -Profile Demo). When
-    compiled into Demo, Global.DemoMode=true. Dining default is false.
+    Settings override, not a profile. Rejected on -Profile Setup (Setup loads
+    depot Settings_Developer.xml unchanged). The old Demo switch set maps to
+    Setup and notes that DemoMode is no longer a profile.
 
 .PARAMETER DepotEntry
     Optional C:\system_depot\<entry> name (Cheddars, FogoPro, z_OliveGarden).
@@ -66,8 +74,9 @@
     Calls sibling Build-ZioskX86Apks.ps1 -Target Both.
 
 .PARAMETER InstallX86Apks
-    Calls Build-ZioskX86Apks.ps1 -Install. Uses -SkipBuild only when both encoded
-    APKs already exist; otherwise builds missing artifacts then installs.
+    Calls Build-ZioskX86Apks.ps1 -Install. Setup (and any install path) passes
+    -EnsureApks so matching provenance is reused and missing or stale artifacts
+    are built. Existence alone is never enough to skip a build.
 
 .PARAMETER FrontendRepo
     Passed to Build-ZioskX86Apks.ps1
@@ -92,9 +101,10 @@
     Appium executable. If omitted, uses `appium` on PATH, then `npx --yes appium`.
 
 .PARAMETER RestartZapp
-    ONLY after the user approved a zapp restart. Legacy switch maps to
-    -Profile RestartZapp when used alone. force-stop com.ttm.zapp then
-    launcher start. Does not touch rnzapp. Rejected on Dining, Demo, and Install.
+    Legacy switch. Alone, maps to -Profile StartZapp (the approval gate).
+    Rejected on Setup, LoadContent, and Install. StartZapp launches zapp if
+    stopped; if already running, this profile is approval for one force-stop
+    of com.ttm.zapp then launcher start. Does not touch rnzapp.
 
 .PARAMETER BeginRnLaunchProof
     Proof begin only. Observation-only: requires the named AVD already running
@@ -143,7 +153,7 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet("", "Bootstrap", "LoadContent", "Dining", "Demo", "Build", "Install", "RestartZapp", "VerifyEnvironment", "BeginRnLaunchProof", "CompleteRnLaunchProof")]
+    [ValidateSet("", "Setup", "Boot", "LoadContent", "Build", "Install", "StartZapp", "VerifyEnvironment", "BeginRnLaunchProof", "CompleteRnLaunchProof", "Bootstrap", "Dining", "Demo", "RestartZapp")]
     [string]$Profile = "",
     [switch]$PlanOnly,
     [string]$MetroWorktree,
@@ -186,14 +196,15 @@ $ScriptDir = Split-Path -Parent $(if ($PSCommandPath) { $PSCommandPath } else { 
 $BuildScript = Join-Path $ScriptDir "Build-ZioskX86Apks.ps1"
 $WorkflowModule = Join-Path $ScriptDir "ZioskEmulator.Workflow.psm1"
 Import-Module -Name $WorkflowModule -Force
+$AvdSystemImagePackage = "system-images;android-29;google_apis;x86"
+$AvdHardwareProfile = "pixel_c"
+$AvdDataPartitionSize = "10G"
 $AvdCreateHint = @"
-AVD '$AvdName' is missing. Create it (do not run these blindly if the image is already installed):
+AVD '$AvdName' is missing. Boot creates it when the named AVD is absent:
 
-  `"$SdkManager`" "system-images;android-29;google_apis;x86"
-  `"$AvdManager`" create avd -n $AvdName -k "system-images;android-29;google_apis;x86" --device "pixel_c" --force
-  Then set disk.dataPartition.size=10G in %USERPROFILE%\.android\avd\$AvdName.avd\config.ini
-
-This script does not download system images or create AVDs.
+  `"$SdkManager`" --install "$AvdSystemImagePackage"
+  `"$AvdManager`" create avd -n $AvdName -k "$AvdSystemImagePackage" --device "$AvdHardwareProfile" --force
+  Then set disk.dataPartition.size=$AvdDataPartitionSize in %USERPROFILE%\.android\avd\$AvdName.avd\config.ini
 "@
 
 $script:PinnedSerial = $null
@@ -232,6 +243,8 @@ $script:LastWorkflowResult = $null
 $script:WorkflowApplyLog = $null
 $script:WorkflowVerifyLog = $null
 $script:LastBootstrapVerifyFacts = $null
+$script:ZappRestartStillRequired = $false
+$script:BuildToolProcessRunner = $null
 
 function Write-Step([string]$Message) {
     Write-Host "[Start-ZioskTestEnv] $Message" -ForegroundColor Cyan
@@ -812,7 +825,8 @@ function Stop-UnreadyOwnedProcesses {
 function Assert-ToolsPresent {
     param(
         [bool]$RequireAdb = $false,
-        [bool]$RequireEmulator = $false
+        [bool]$RequireEmulator = $false,
+        [bool]$RequireSdkTools = $false
     )
     if ($RequireAdb -and -not (Test-Path $AdbExe)) {
         Write-Fail "adb not found at $AdbExe. Install Android platform-tools."
@@ -820,9 +834,27 @@ function Assert-ToolsPresent {
     if ($RequireEmulator -and -not (Test-Path $EmulatorExe)) {
         Write-Fail "emulator.exe not found at $EmulatorExe. Install Android emulator package."
     }
+    if ($RequireSdkTools -and -not (Test-Path $SdkManager)) {
+        Write-Fail "sdkmanager not found at $SdkManager. Install Android cmdline-tools."
+    }
+    if ($RequireSdkTools -and -not (Test-Path $AvdManager)) {
+        Write-Fail "avdmanager not found at $AvdManager. Install Android cmdline-tools."
+    }
     if ($EmulatorSerial -and $EmulatorSerial -notmatch "^emulator-\d+$") {
         Write-Fail "EmulatorSerial '$EmulatorSerial' is not emulator-*. Physical tablets are never targeted."
     }
+}
+
+function Invoke-BuildToolProcess {
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [Parameter(Mandatory = $true)][string[]]$ArgumentList
+    )
+    if ($script:BuildToolProcessRunner) {
+        return [int](& $script:BuildToolProcessRunner $FilePath $ArgumentList)
+    }
+    $p = Start-Process -FilePath $FilePath -ArgumentList $ArgumentList -Wait -PassThru -NoNewWindow
+    return [int]$p.ExitCode
 }
 
 function Get-AdbDevicesOutput {
@@ -923,6 +955,17 @@ function Invoke-ListAvds {
     }
 }
 
+function Test-AvdNameInListResult {
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [Parameter(Mandatory = $true)]$ListResult
+    )
+    if ([int]$ListResult.ExitCode -ne 0) {
+        return $false
+    }
+    return [bool]($ListResult.Output -match "(?m)^\s*$([regex]::Escape($Name))\s*$")
+}
+
 function Assert-AvdPresentInList {
     param(
         [Parameter(Mandatory = $true)][string]$Name,
@@ -934,6 +977,73 @@ function Assert-AvdPresentInList {
     if ($ListResult.Output -notmatch "(?m)^\s*$([regex]::Escape($Name))\s*$") {
         Write-Fail ($AvdCreateHint + "`nAvailable:`n$($ListResult.Output)")
     }
+}
+
+function Get-AvdConfigIniPath {
+    param([Parameter(Mandatory = $true)][string]$Name)
+    return (Join-Path $env:USERPROFILE ".android\avd\$Name.avd\config.ini")
+}
+
+function Get-AvdSystemImagePath {
+    return (Join-Path $SdkRoot "system-images\android-29\google_apis\x86")
+}
+
+function Set-AvdDataPartitionSize {
+    param(
+        [Parameter(Mandatory = $true)][string]$Name,
+        [string]$Size = $AvdDataPartitionSize
+    )
+    $ini = Get-AvdConfigIniPath -Name $Name
+    if (-not (Test-Path -LiteralPath $ini)) {
+        Write-Fail "AVD config missing after create: $ini"
+    }
+    $text = [System.IO.File]::ReadAllText($ini)
+    if ($text -match '(?m)^disk\.dataPartition\.size=') {
+        $text = [regex]::Replace($text, '(?m)^disk\.dataPartition\.size=.*$', "disk.dataPartition.size=$Size")
+    }
+    else {
+        if (-not $text.EndsWith("`n")) {
+            $text += "`n"
+        }
+        $text += "disk.dataPartition.size=$Size`n"
+    }
+    [System.IO.File]::WriteAllText($ini, $text)
+    Write-Ok "Set disk.dataPartition.size=$Size on $ini"
+}
+
+function Ensure-NamedAvdExists {
+    param([Parameter(Mandatory = $true)][string]$Name)
+    Assert-ToolsPresent -RequireSdkTools $true
+    $imageDir = Get-AvdSystemImagePath
+    if (-not (Test-Path -LiteralPath $imageDir)) {
+        Write-Step "Installing $AvdSystemImagePackage (AVD '$Name' is missing)"
+        $imageExit = Invoke-BuildToolProcess -FilePath $SdkManager -ArgumentList @("--sdk_root=$SdkRoot", "--install", $AvdSystemImagePackage)
+        if ($imageExit -ne 0) {
+            Write-Fail "sdkmanager failed installing $AvdSystemImagePackage with exit $imageExit. Accept Android SDK licenses, then retry."
+        }
+        if (-not (Test-Path -LiteralPath $imageDir)) {
+            Write-Fail "sdkmanager reported success but system image is missing at $imageDir"
+        }
+        Write-Ok "Installed $AvdSystemImagePackage"
+    }
+    else {
+        Write-Ok "System image already present at $imageDir - skip sdkmanager"
+    }
+
+    Write-Step "Creating AVD '$Name' ($AvdHardwareProfile, $AvdSystemImagePackage)"
+    $createArgs = @(
+        "create", "avd",
+        "-n", $Name,
+        "-k", $AvdSystemImagePackage,
+        "--device", $AvdHardwareProfile,
+        "--force"
+    )
+    $createExit = Invoke-BuildToolProcess -FilePath $AvdManager -ArgumentList $createArgs
+    if ($createExit -ne 0) {
+        Write-Fail "avdmanager create avd '$Name' failed with exit $createExit."
+    }
+    Set-AvdDataPartitionSize -Name $Name -Size $AvdDataPartitionSize
+    Write-Ok "Created AVD '$Name'"
 }
 
 function Test-RnLaunchProofOnlyMode {
@@ -978,6 +1088,13 @@ function Start-AvdIfNeeded {
 
     Write-Step "Booting AVD '$AvdName'..."
     $listed = Invoke-ListAvds
+    if ([int]$listed.ExitCode -ne 0) {
+        Assert-AvdPresentInList -Name $AvdName -ListResult $listed
+    }
+    if (-not (Test-AvdNameInListResult -Name $AvdName -ListResult $listed)) {
+        Ensure-NamedAvdExists -Name $AvdName
+        $listed = Invoke-ListAvds
+    }
     Assert-AvdPresentInList -Name $AvdName -ListResult $listed
 
     if ($script:LaunchAvd) {
@@ -1026,6 +1143,14 @@ function Ensure-NohupAndSelinux {
 
     Invoke-AdbAdapter -AdbArgs @("shell", "setenforce", "0") -Context "setenforce 0" | Out-Null
     Write-Ok "setenforce 0"
+}
+
+function Invoke-EmulatorBoot {
+    Start-AvdIfNeeded
+    Wait-BootCompleted
+    Assert-AvdName
+    Ensure-NohupAndSelinux
+    Ensure-ContentBindMount
 }
 
 function New-ZioskRunId {
@@ -1855,7 +1980,7 @@ function Assert-TripleContentRoot {
         Write-Fail "Home/content file exists under /data/ziosk but not on sdcard. Probe:`n$probe"
     }
     if (($RequireContent -or $DepotEntry) -and $probe -match "SPOT:EMPTY") {
-        Write-Fail "Dining content tree is empty under /data/ziosk/content. Pass -DepotEntry or load-emulator-content first. Probe:`n$probe"
+        Write-Fail "Content tree is empty under /data/ziosk/content. Pass -DepotEntry or load-emulator-content first. Probe:`n$probe"
     }
     Write-Ok "Followed content root inode $($id.Inode) device $($id.Device); spot-check ok"
     Write-ZioskVerifyFact -Name "bind_unified" -Value "ok"
@@ -2106,6 +2231,8 @@ function Invoke-X86ApkScript {
         Write-Fail "Build script missing: $BuildScript"
     }
     $serial = $script:PinnedSerial
+    $isSetup = $script:ActiveWorkflowPlan -and [string]$script:ActiveWorkflowPlan.Profile -eq "Setup"
+    $ensureApks = $isSetup -or [bool]$InstallX86Apks
     $buildParams = @{
         FrontendRepo   = $FrontendRepo
         RnzappRepo     = $RnzappRepo
@@ -2116,15 +2243,9 @@ function Invoke-X86ApkScript {
         Install        = [bool]$InstallX86Apks
         SkipNpmCi      = [bool]$SkipNpmCi
         SkipBuild      = $false
+        EnsureApks     = $ensureApks
     }
-    $encodedZapp = Join-Path $FrontendRepo "Applications\zApp\build\outputs\apk\x86\debug\zApp-x86-debug.apk"
-    $encodedRn = Join-Path $RnzappRepo "android\app\build\outputs\apk\release\app-release-x86.apk"
-    $encodedRnFat = Join-Path $RnzappRepo "android\app\build\outputs\apk\release\app-release.apk"
-    $rnReady = (Test-Path $encodedRn) -or (Test-Path $encodedRnFat)
-    if ($InstallX86Apks -and -not $BuildX86Apks -and (Test-Path $encodedZapp) -and $rnReady) {
-        $buildParams.SkipBuild = $true
-    }
-    Write-Step "Calling $BuildScript Target=$($buildParams.Target) Install=$($buildParams.Install) SkipBuild=$($buildParams.SkipBuild) Serial=$serial"
+    Write-Step "Calling $BuildScript Target=$($buildParams.Target) Install=$($buildParams.Install) EnsureApks=$($buildParams.EnsureApks) SkipBuild=$($buildParams.SkipBuild) Serial=$serial"
     & $BuildScript @buildParams
     if ($LASTEXITCODE -ne 0 -and $null -ne $LASTEXITCODE) {
         Write-Fail "Build-ZioskX86Apks.ps1 failed with exit $LASTEXITCODE"
@@ -2475,15 +2596,15 @@ function Show-VerificationSummary {
     }
 
     Write-Host ""
-    Write-Host "REMINDER: zapp must be (re)started AFTER debug.ziosk.a11y=1 for DUI a11y nodes." -ForegroundColor Magenta
-    Write-Host "REMINDER: This script intentionally does NOT start/stop/restart com.ttm.zapp or com.ttm.rnzapp." -ForegroundColor Magenta
+    Write-Host "REMINDER: StartZapp launches zapp if stopped. If zapp is already running, invoke -Profile StartZapp to approve one force-stop of com.ttm.zapp." -ForegroundColor Magenta
+    Write-Host "REMINDER: Never force-stop, restart, install, or uninstall com.ttm.rnzapp." -ForegroundColor Magenta
     if ($PushDevSettings) {
         Write-Host "REMINDER: Settings_Developer.xml changes need a user-approved zapp restart." -ForegroundColor Magenta
     }
     if ($InstallX86Apks) {
-        Write-Host "REMINDER: After APK install, ask before restarting zapp so DUI re-enumerates rnzapp." -ForegroundColor Magenta
+        Write-Host "REMINDER: After APK install, if zapp is already running, approve -Profile StartZapp so DUI re-enumerates packages." -ForegroundColor Magenta
     }
-    Write-Host "Cold boot: re-run this script (nohup + setenforce 0 + content bind). Rebuild not required." -ForegroundColor Magenta
+    Write-Host "Cold boot: re-run -Profile Boot or -Profile Setup -DepotEntry <entry> (nohup + setenforce 0 + content bind). Rebuild not required." -ForegroundColor Magenta
     Write-Host "======================================" -ForegroundColor Yellow
 }
 
@@ -2580,6 +2701,7 @@ function Invoke-ZioskWorkflowNamedStep {
         "Wait-BootCompleted" { Wait-BootCompleted }
         "Assert-AvdName" { Assert-AvdName }
         "Ensure-NohupAndSelinux" { Ensure-NohupAndSelinux }
+        "Invoke-EmulatorBoot" { Invoke-EmulatorBoot }
         "Push-DepotEntryIfRequested" { Push-DepotEntryIfRequested }
         "Ensure-ContentBindMount" { Ensure-ContentBindMount }
         "Invoke-X86ApkScript" { Invoke-X86ApkScript }
@@ -2589,9 +2711,11 @@ function Invoke-ZioskWorkflowNamedStep {
         "Push-DevSettingsIfRequested" { Push-DevSettingsIfRequested }
         "Grant-RnzappStoragePermissions" { Grant-RnzappStoragePermissions }
         "Restart-ZappIfRequested" { Restart-ZappIfRequested }
+        "Invoke-StartZapp" { Invoke-StartZapp }
         "Assert-RunningAvdForProof" { Assert-RunningAvdForProof }
         "Assert-RunningAvdForVerify" { Assert-RunningAvdForVerify }
         "Assert-RunningAvdForRestart" { Assert-RunningAvdForRestart }
+        "Assert-RunningAvdForStartZapp" { Assert-RunningAvdForStartZapp }
         "Start-RnLaunchProof" { Start-RnLaunchProof | Out-Null }
         "Complete-RnLaunchProof" { Complete-RnLaunchProof -Token $RnLaunchProofToken -ReceiptJson $RnLaunchZtesterReceipt }
         "Invoke-ManualRnLaunchWait" { Invoke-ManualRnLaunchWait }
@@ -2603,6 +2727,8 @@ function Invoke-ZioskWorkflowNamedStep {
         "Assert-DiningSettingsReadOnly" { Assert-DiningSettingsReadOnly }
         "Assert-DiningReady" { Assert-DiningReady }
         "Assert-BootstrapReadOnly" { Assert-BootstrapReadOnly }
+        "Assert-BootReadOnly" { Assert-BootReadOnly }
+        "Assert-SetupReadOnly" { Assert-SetupReadOnly }
         "Assert-BuildHostOnly" { Assert-BuildHostOnly }
         "Assert-InstallPackagesReadOnly" { Assert-InstallPackagesReadOnly }
         "Assert-ZioskEnvironmentReadOnly" { Assert-ZioskEnvironmentReadOnly }
@@ -2639,10 +2765,10 @@ function Assert-DiningPackagesPresentReadOnly {
     $zappPkg = Get-ZioskPackagePathReadOnly -PackageName "com.ttm.zapp"
     $rnPkg = Get-ZioskPackagePathReadOnly -PackageName "com.ttm.rnzapp"
     if ($zappPkg -notmatch "package:") {
-        Write-Fail "com.ttm.zapp is not installed. Run -Profile Build then -Profile Install, or -Profile Dining -DepotEntry <entry>. pm: $zappPkg"
+        Write-Fail "com.ttm.zapp is not installed. Run -Profile Build then -Profile Install, or -Profile Setup -DepotEntry <entry>. pm: $zappPkg"
     }
     if ($rnPkg -notmatch "package:") {
-        Write-Fail "com.ttm.rnzapp is not installed. Run -Profile Build then -Profile Install, or -Profile Dining -DepotEntry <entry>. pm: $rnPkg"
+        Write-Fail "com.ttm.rnzapp is not installed. Run -Profile Build then -Profile Install, or -Profile Setup -DepotEntry <entry>. pm: $rnPkg"
     }
     Write-Ok "com.ttm.zapp and com.ttm.rnzapp are installed (read-only pm path)"
     Write-ZioskVerifyFact -Name "package_zapp" -Value "present"
@@ -2763,7 +2889,7 @@ function Assert-BootstrapReadOnly {
 }
 
 function Assert-ZActivityForegroundReadOnly {
-    Write-Step "RestartZapp read-only ZActivity check (no grants, no content, no Appium start)"
+    Write-Step "StartZapp read-only ZActivity check (no grants, no content, no Appium start)"
     $focus = Get-ForegroundActivityLine
     if (-not (Test-ForegroundZActivity $focus)) {
         Write-Fail "Foreground is not com.ttm.zapp/.ZActivity. Focus:`n$focus"
@@ -2818,7 +2944,66 @@ function Assert-RunningAvdForVerify {
 }
 
 function Assert-RunningAvdForRestart {
-    Assert-RunningAvdAlreadyBooted -Caller "RestartZapp"
+    Assert-RunningAvdAlreadyBooted -Caller "StartZapp"
+}
+
+function Assert-RunningAvdForStartZapp {
+    Assert-RunningAvdAlreadyBooted -Caller "StartZapp"
+}
+
+function Assert-EmulatorUsableReadOnly {
+    Write-Step "Read-only usable-emulator checks (no grants, mounts, settings, or process starts)"
+    if (-not $script:LastBootstrapVerifyFacts) {
+        $script:LastBootstrapVerifyFacts = [ordered]@{}
+    }
+    if (-not $script:PinnedSerial) {
+        Write-Fail "Boot/VerifyEnvironment requires a pinned emulator serial."
+    }
+    Assert-PinnedTargetStillValid
+    Assert-AvdName
+    Write-ZioskVerifyFact -Name "identity" -Value "ok"
+    $boot = (Invoke-AdbOutput -AdbArgs @("shell", "getprop", "sys.boot_completed") -Context "getprop sys.boot_completed" -AllowedExitCodes @(0, 1)).Trim()
+    Write-ZioskVerifyFact -Name "boot_completed" -Value $boot
+    if ($boot -ne "1") {
+        Write-Fail "Expected sys.boot_completed=1, got '$boot'. Read-only; this path never waits for boot."
+    }
+    $uid = (Invoke-AdbOutput -AdbArgs @("shell", "id", "-u") -Context "id -u" -AllowedExitCodes @(0, 1)).Trim()
+    Write-ZioskVerifyFact -Name "root" -Value $uid
+    if ($uid -ne "0") {
+        Write-Fail "Expected root uid=0, got '$uid'. Read-only; this path never runs adb root."
+    }
+    $nohup = Invoke-AdbOutput -AdbArgs @("shell", "/system/xbin/nohup echo OK") -Context "nohup probe" -AllowedExitCodes @(0, 1, 127)
+    $nohupOk = ($nohup -match "OK")
+    Write-ZioskVerifyFact -Name "nohup" -Value $(if ($nohupOk) { "ok" } else { "missing" })
+    if (-not $nohupOk) {
+        Write-Fail "nohup is not working (/system/xbin/nohup echo OK). Read-only; this path never bind-mounts nohup. Output: $nohup"
+    }
+    $enforce = (Invoke-AdbOutput -AdbArgs @("shell", "getenforce") -Context "getenforce" -AllowedExitCodes @(0, 1)).Trim()
+    Write-ZioskVerifyFact -Name "selinux" -Value $enforce
+    if ($enforce -notmatch "^(Permissive|Disabled)$") {
+        Write-Fail "SELinux must be Permissive (plugin requires a permissive policy). Observed '$enforce'. Read-only; this path never changes SELinux."
+    }
+    Assert-TripleContentRoot
+    Write-ZioskVerifyFact -Name "bind_unified" -Value "ok"
+}
+
+function Assert-BootReadOnly {
+    Write-Step "Boot read-only checks (no grants, no settings writes, no content push, no Appium)"
+    $script:LastBootstrapVerifyFacts = [ordered]@{}
+    Assert-EmulatorUsableReadOnly
+    Write-Ok "Boot invariants are observable (identity/boot/root/nohup/SELinux/bind)"
+}
+
+function Assert-SetupReadOnly {
+    Write-Step "Setup verify: packages, unified content roots, and ZActivity when start completed"
+    Assert-DiningPackagesPresentReadOnly
+    Assert-TripleContentRoot -RequireContent
+    if ($script:ZappRestartStillRequired) {
+        Write-ZioskVerifyFact -Name "foreground" -Value "restart_required"
+        Write-Ok "Packages and content roots verified; ZActivity deferred until approved -Profile StartZapp"
+        return
+    }
+    Assert-ZActivityForegroundReadOnly
 }
 
 function Assert-ZioskEnvironmentReadOnly {
@@ -2830,25 +3015,22 @@ function Assert-ZioskEnvironmentReadOnly {
     $rnPresent = ($rnPkg -match "package:")
     Write-ZioskVerifyFact -Name "package_zapp" -Value $(if ($zappPresent) { "present" } else { "absent" })
     Write-ZioskVerifyFact -Name "package_rnzapp" -Value $(if ($rnPresent) { "present" } else { "absent" })
-    Write-Host "zapp installed: $zappPresent (observation only; Bootstrap installs none)"
-    Write-Host "rnzapp installed: $rnPresent (observation only; Bootstrap installs none)"
+    Write-Host "zapp installed: $zappPresent (observation only; Boot/Setup do not require Appium)"
+    Write-Host "rnzapp installed: $rnPresent (observation only; Boot/Setup do not require Appium)"
     Write-Ok "Read-only environment baseline passed"
 }
 
 function Get-ZioskWorkflowVerificationFactNames {
     param([Parameter(Mandatory = $true)]$Plan)
     switch ([string]$Plan.Profile) {
-        "Bootstrap" {
-            return @("identity", "boot_completed", "root", "nohup", "selinux", "bind_unified", "a11y", "appium", "uiautomator2")
+        "Setup" {
+            return @("package_zapp", "package_rnzapp", "bind_unified", "foreground")
+        }
+        "Boot" {
+            return @("identity", "boot_completed", "root", "nohup", "selinux", "bind_unified")
         }
         "LoadContent" {
             return @("bind_unified")
-        }
-        "Dining" {
-            return @("package_zapp", "package_rnzapp", "permissions", "legacy_storage", "bind_unified", "settings")
-        }
-        "Demo" {
-            return @("package_zapp", "package_rnzapp", "permissions", "legacy_storage", "bind_unified", "settings")
         }
         "Build" {
             return @("host_only")
@@ -2856,7 +3038,7 @@ function Get-ZioskWorkflowVerificationFactNames {
         "Install" {
             return @("package_zapp", "package_rnzapp")
         }
-        "RestartZapp" {
+        "StartZapp" {
             return @("foreground")
         }
         "VerifyEnvironment" {
@@ -2882,7 +3064,12 @@ function Get-ZioskWorkflowVerificationSummary {
             $items.Add($name) | Out-Null
         }
     }
-    if ($Plan.RestartRequired) {
+    if ($Plan.Profile -eq "Setup") {
+        if ($script:ZappRestartStillRequired) {
+            $items.Add("restart_still_required") | Out-Null
+        }
+    }
+    elseif ($Plan.RestartRequired) {
         $items.Add("restart_still_required") | Out-Null
     }
     $items.Add("not_generic_test_env_ready") | Out-Null
@@ -4182,17 +4369,17 @@ function Invoke-ManualRnLaunchWait {
     Write-Fail "Manual RN diagnostic: no verified transition after RNLAUNCH_MARK=$mark. This is not automated proof."
 }
 
-function Restart-ZappIfRequested {
-    if (-not $RestartZapp) {
-        Write-Step "zapp restart: -RestartZapp not set - skip (ask the user first, then pass the switch)"
-        return
-    }
-    Write-Step "User-approved zapp restart: force-stop com.ttm.zapp then launcher start (rnzapp not stopped)"
-    Invoke-AdbAdapter -AdbArgs @("logcat", "-c") -Context "logcat -c" | Out-Null
-    $script:ScopedLogcat = $true
-    Invoke-AdbAdapter -AdbArgs @("shell", "am force-stop com.ttm.zapp") -Context "force-stop zapp" | Out-Null
-    Start-Sleep -Seconds 2
+function Test-ZappProcessRunning {
+    $out = (Invoke-AdbOutput -AdbArgs @("shell", "pidof", "com.ttm.zapp") -Context "pidof com.ttm.zapp" -AllowedExitCodes @(0, 1)).Trim()
+    return [bool]($out -match "\d+")
+}
+
+function Start-ZappLauncher {
     Invoke-AdbAdapter -AdbArgs @("shell", "monkey -p com.ttm.zapp -c android.intent.category.LAUNCHER 1") -Context "launcher start zapp" | Out-Null
+}
+
+function Wait-ZActivityForeground {
+    param([string]$FailurePrefix = "Foreground is not ZActivity")
     $deadline = (Get-Date).AddSeconds(45)
     while ((Get-Date) -lt $deadline) {
         $line = Get-ForegroundActivityLine
@@ -4202,7 +4389,52 @@ function Restart-ZappIfRequested {
         }
         Start-Sleep -Seconds 2
     }
-    Write-Fail "After approved restart, foreground is not ZActivity. Focus line:`n$(Get-ForegroundActivityLine)"
+    Write-Fail "$FailurePrefix. Focus line:`n$(Get-ForegroundActivityLine)"
+}
+
+function Test-ZappForceStopApproved {
+    if ($RestartZapp) {
+        return $true
+    }
+    if ($script:ActiveWorkflowPlan -and [string]$script:ActiveWorkflowPlan.Profile -eq "StartZapp") {
+        return $true
+    }
+    return $false
+}
+
+function Invoke-StartZapp {
+    $running = Test-ZappProcessRunning
+    $approved = Test-ZappForceStopApproved
+    if (-not $running) {
+        Write-Step "zapp is stopped: launcher start (no force-stop, rnzapp not touched)"
+        Invoke-AdbAdapter -AdbArgs @("logcat", "-c") -Context "logcat -c" | Out-Null
+        $script:ScopedLogcat = $true
+        Start-ZappLauncher
+        Wait-ZActivityForeground -FailurePrefix "After launcher start, foreground is not ZActivity"
+        $script:ZappRestartStillRequired = $false
+        return
+    }
+    if ($approved) {
+        Restart-ZappIfRequested
+        $script:ZappRestartStillRequired = $false
+        return
+    }
+    Write-Step "zapp is already running. Restart needs approval via -Profile StartZapp (one force-stop of com.ttm.zapp only). rnzapp is not stopped."
+    $script:ZappRestartStillRequired = $true
+}
+
+function Restart-ZappIfRequested {
+    if (-not (Test-ZappForceStopApproved)) {
+        Write-Step "zapp restart: not approved - skip (ask, then invoke -Profile StartZapp)"
+        return
+    }
+    Write-Step "User-approved zapp restart: force-stop com.ttm.zapp then launcher start (rnzapp not stopped)"
+    Invoke-AdbAdapter -AdbArgs @("logcat", "-c") -Context "logcat -c" | Out-Null
+    $script:ScopedLogcat = $true
+    Invoke-AdbAdapter -AdbArgs @("shell", "am force-stop com.ttm.zapp") -Context "force-stop zapp" | Out-Null
+    Start-Sleep -Seconds 2
+    Start-ZappLauncher
+    Wait-ZActivityForeground -FailurePrefix "After approved restart, foreground is not ZActivity"
 }
 
 function Grant-RnzappStoragePermissions {
@@ -4419,6 +4651,7 @@ function Invoke-StartZioskTestEnvMain {
     $script:LastWorkflowResult = $null
     $script:WorkflowApplyLog = $null
     $script:WorkflowVerifyLog = $null
+    $script:ZappRestartStillRequired = $false
     try {
         Assert-RnLaunchSwitchContract
         $plan = Resolve-ZioskWorkflowPlan -Request (New-ZioskWorkflowRequestFromScript)
@@ -4452,14 +4685,18 @@ function Invoke-StartZioskTestEnvMain {
             return
         }
         Invoke-ZioskWorkflowApply -Plan $plan
-        if ($plan.ApplySteps -contains "Start-AvdIfNeeded") {
+        if ($plan.ApplySteps -contains "Start-AvdIfNeeded" -or $plan.ApplySteps -contains "Invoke-EmulatorBoot") {
             Write-Step "Declared apply included Start-AvdIfNeeded"
         }
         Invoke-ZioskWorkflowVerify -Plan $plan
-        if ($plan.Profile -in @("Bootstrap", "Dining", "Demo")) {
+        if ($plan.Profile -in @("Setup", "Boot")) {
             Show-VerificationSummary
         }
-        Write-ZioskWorkflowResult -Plan $plan -TerminalState $plan.TerminalState -Verification (Get-ZioskWorkflowVerificationSummary -Plan $plan)
+        $terminal = [string]$plan.TerminalState
+        if ($plan.Profile -eq "Setup") {
+            $terminal = $(if ($script:ZappRestartStillRequired) { "restart_required" } else { "ready" })
+        }
+        Write-ZioskWorkflowResult -Plan $plan -TerminalState $terminal -Verification (Get-ZioskWorkflowVerificationSummary -Plan $plan)
     }
     catch {
         $failed = $true

@@ -1,6 +1,6 @@
 # Ziosk Emulator
 
-Marketplace plugin that prepares a stock AOSP emulator for Ziosk zapp work through **named Plan/Apply/Verify profiles**. Approval and ztester phases remain. This is not one-command dining-ready.
+Marketplace plugin that prepares a stock AOSP emulator for Ziosk zapp work through **named Plan/Apply/Verify profiles**. Version **0.4.0**. The primary path is `-Profile Setup -DepotEntry <entry>`. StartZapp is the approval gate. Approval and ztester phases remain.
 
 Install **ziosk-emulator** from **Customize → Plugins → frontend-plugin-marketplace**. Standalone `SKILL.md` copies under `~/.cursor/skills` are not a complete install; they have no scripts.
 
@@ -24,26 +24,25 @@ Primary examples use `-DepotEntry <entry>`. Restaurant names are not behavior an
 
 | Profile | Effects | Prerequisites | Terminal state |
 |---|---|---|---|
-| `Bootstrap` | AVD, identity/root/nohup/bind/a11y/Appium; Metro only if supplied. Effects are ensured; an already-correct invariant may be unchanged. | Named AVD | `bootstrapped` |
-| `LoadContent` | Boot/reuse AVD (may launch `emulator.exe`), root/nohup, transactional content, bind, then stop | `-DepotEntry <entry>` | `content_loaded_restart_required` |
-| `Dining` | Transactional content, APK build+install, nested rnzapp storage grants, dining settings. Does not restart zapp. | `-DepotEntry <entry>` | `dining_configured_restart_required` |
-| `Demo` | Dining with DemoMode | `-DepotEntry <entry>` | `dining_configured_restart_required` |
+| `Setup` | Boot (create AVD if missing), ensure APKs (reuse matching provenance or build missing/stale), install, transactional content, StartZapp, verify. Does not start Appium or merge developer-settings flags. | `-DepotEntry <entry>` | `ready` or `restart_required` |
+| `Boot` | Create/boot the named AVD and make it usable (root/nohup/SELinux/content-root are internals) | Android SDK | `booted` |
+| `LoadContent` | Boot internals plus transactional content, then stop. No APKs, settings merge, grants, Appium, or Metro. | `-DepotEntry <entry>` | `content_loaded_restart_required` |
 | `Build` | Host APK build completed | Worktrees + JDKs | `artifacts_built` |
-| `Install` | Provenance-validated APKs plus nested rnzapp storage grants on the selected AVD. Does not restart zapp. May launch `emulator.exe`. | Bootable AVD | `artifacts_installed_restart_required` |
-| `RestartZapp` | Approved zapp restart + ZActivity check on an already-running AVD | AVD already running; user approval | `zapp_restarted` |
+| `Install` | Provenance-validated APKs on the selected AVD. Does not restart zapp. May launch `emulator.exe`. | Bootable AVD | `artifacts_installed_restart_required` |
+| `StartZapp` | Launch zapp if stopped; approval gate for one force-stop restart if already running. Never stops rnzapp. | AVD already running; invoking the profile is approval | `zapp_started` |
 | `VerifyEnvironment` | Read-only baseline (lock without mutation) | AVD already running | `environment_verified` |
 | `BeginRnLaunchProof` | Observation-only token | AVD already running; ZActivity foreground | `rn_proof_begun` |
 | `CompleteRnLaunchProof` | Token + ztester receipt | Token and receipt | `rn_launch_verified` |
 
-Every successful profile prints a structured result: profile, terminal state, effects applied, verification summary, and a profile-specific `READY` meaning. `EFFECTS_APPLIED` names completed/ensured outcomes and does not mean every listed effect mutated on this run. Dining/Install/LoadContent never restart zapp; ask first, then invoke `-Profile RestartZapp`. No profile emits `dining_ready` or `artifacts_installed`.
+Every successful profile prints a structured result: profile, terminal state, effects applied, verification summary, and a profile-specific `READY` meaning. `EFFECTS_APPLIED` names completed/ensured outcomes and does not mean every listed effect mutated on this run. Setup ends `ready` when ZActivity is foreground, or `restart_required` when zapp is already running and needs an approved `-Profile StartZapp`. LoadContent and Install never restart zapp. No profile emits `dining_ready` or `artifacts_installed`.
 
-`MutatesHostProcesses` means persistent host-process effects (`emulator.exe`, Appium, Metro). Gradle is `MutatesBuild` only. `LoadContent` and `Install` set it true because `Start-AvdIfNeeded` may launch `emulator.exe`. `Build` is false.
+`MutatesHostProcesses` means persistent host-process effects (`emulator.exe`, Appium, Metro). Gradle is `MutatesBuild` only. `Setup`, `LoadContent`, and `Install` set it true because they may launch `emulator.exe`. `Build` is false.
 
 `-RequireRnLaunch` is rejected. Use BeginRnLaunchProof → ztester semantic click → CompleteRnLaunchProof.
 
-**Cold boot:** re-run `Bootstrap`, `LoadContent -DepotEntry <entry>`, or `Dining -DepotEntry <entry>`. Do not rebuild APKs just to restore nohup/bind.
+**Cold boot:** re-run `Boot` or `Setup -DepotEntry <entry>`. Do not rebuild APKs just to restore nohup/bind.
 
-**Recovery:** `VerifyEnvironment` is read-only and takes the AVD lock without mutating. `Build` does not start an emulator and does not require adb or `emulator.exe`. `RestartZapp`, `VerifyEnvironment`, and RN proof require adb only. Ambiguous legacy switch mixes fail with migration guidance. Registration-based tests are invoked only through `tests\Run-ZioskEmulatorTests.ps1`.
+**Recovery:** `VerifyEnvironment` is read-only and takes the AVD lock without mutating. `Build` does not start an emulator and does not require adb or `emulator.exe`. `StartZapp`, `VerifyEnvironment`, and RN proof require adb only. Ambiguous legacy switch mixes fail with migration guidance. Registration-based tests are invoked only through `tests\Run-ZioskEmulatorTests.ps1`.
 
 ## Tests
 

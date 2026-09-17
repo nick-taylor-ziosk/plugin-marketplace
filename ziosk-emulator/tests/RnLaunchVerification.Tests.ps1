@@ -90,7 +90,8 @@ Packages:
 <Setting><Name>global.RN.orderentry.enabled</Name><Value>true</Value></Setting>
 <Setting><Name>Global.DemoMode</Name><Value>false</Value></Setting>
 "@
-    $script:FakeContentStat = "111`n111`n111`n"
+    $script:FakeContentInode = "111`n"
+    $script:FakeContentDevice = "33`n"
     $script:FakeContentProbe = "FILE:content/Home.fsp`nSPOT:OK`n"
     $script:FakeAppops = "Uid u0:`n  LEGACY_STORAGE: allow`n"
     $script:FakeAppopsExit = 0
@@ -151,8 +152,11 @@ function Set-RnLaunchAdb {
         if ($joined -match "cat /data/ziosk/Settings_Developer.xml") {
             return [pscustomobject]@{ ExitCode = 0; Output = [string]$script:FakeDevSettings }
         }
-        if ($joined -match "stat -L -c %i /data/ziosk") {
-            return [pscustomobject]@{ ExitCode = 0; Output = [string]$script:FakeContentStat }
+        if ($joined -match "stat -L -c %i" -and ($joined -match "/data/ziosk" -or $joined -match "/data/media/0/ziosk" -or $joined -match "/sdcard/ziosk")) {
+            return [pscustomobject]@{ ExitCode = 0; Output = [string]$script:FakeContentInode }
+        }
+        if ($joined -match "stat -L -c %d" -and ($joined -match "/data/ziosk" -or $joined -match "/data/media/0/ziosk" -or $joined -match "/sdcard/ziosk")) {
+            return [pscustomobject]@{ ExitCode = 0; Output = [string]$script:FakeContentDevice }
         }
         if ($joined -match "find -L /data/ziosk/content" -or $joined -match "SPOT:") {
             return [pscustomobject]@{ ExitCode = 0; Output = [string]$script:FakeContentProbe }

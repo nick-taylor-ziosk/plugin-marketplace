@@ -1,18 +1,18 @@
 ---
 name: run-ziosk-emulator
-description: Named-profile Plan/Apply/Verify workflows for a Ziosk zapp Android emulator. Use -Profile Bootstrap, LoadContent, Dining, Demo, Build, Install, RestartZapp, VerifyEnvironment, or the two-phase RN proof profiles. Approval and ztester phases remain; this is not one-command dining-ready. Use when the user says "run the emulator", "start the emulator", "set up zapp on emulator", "emulator demo mode", "boot the AVD", or wants a stock AOSP emulator prepared for Ziosk zapp work.
+description: Named-profile Plan/Apply/Verify workflows for a Ziosk zapp Android emulator. Primary path is -Profile Setup -DepotEntry <entry>. StartZapp is the approval gate. Use when the user says "run the emulator", "start the emulator", "set up zapp on emulator", "boot the AVD", or wants a stock AOSP emulator prepared for Ziosk zapp work.
 ---
 
 # Run Ziosk Emulator
 
 Operate a stock AOSP Android emulator with Ziosk zapp (`com.ttm.zapp`) and rnzapp (`com.ttm.rnzapp`). Verified on `emulator-5554` / `sdk_gphone_x86` (AVD `zapp-regression-api29-x86`).
 
-Do not use generic `push-device-content` for emulator dining setup. Content-only load is `-Profile LoadContent -DepotEntry <entry>` (sibling skill `load-emulator-content`). Full restaurant setup is `-Profile Dining -DepotEntry <entry>`.
+Do not use generic `push-device-content` for emulator setup. Full path is `-Profile Setup -DepotEntry <entry>`. Content-only load is `-Profile LoadContent -DepotEntry <entry>` (sibling skill `load-emulator-content`).
 
 ## Safety (read first)
 
 1. **Always target the emulator serial.** `adb devices -l`, then `adb -s emulator-*`. NEVER send commands to a physical Ziosk tablet unless the user explicitly asks. Physical tablets: serial `544741…`, model `Z600`. Emulators: `emulator-5554`, model `Android_SDK_built_for_x86` / `sdk_gphone_x86`.
-2. **NEVER force-stop / restart** `com.ttm.zapp` or `com.ttm.rnzapp` without explicit user permission. On emulator, zapp is NOT HOME — still ask.
+2. **NEVER force-stop / restart** `com.ttm.zapp` or `com.ttm.rnzapp` without explicit user permission. On emulator, zapp is NOT HOME — still ask. StartZapp is the approval gate: invoking `-Profile StartZapp` is approval for one force-stop of `com.ttm.zapp` if it is already running. Never stop rnzapp.
 3. Confirm before overwriting `/data/ziosk`. Never uninstall/reinstall Ziosk packages unless asked.
 
 Throughout this skill, prefix every `adb` call with `-s <emulator-serial>`. Examples use `emulator-5554`.
@@ -51,31 +51,55 @@ Primary examples are content-agnostic. Use `-DepotEntry <entry>` (any `C:\system
 
 | Profile | Effects | Prerequisites | Terminal state |
 |---|---|---|---|
-| `Bootstrap` | Boot/reuse AVD, identity/root/nohup/bind/a11y/Appium; Metro only if `-MetroWorktree` is supplied. Effects are ensured; an already-correct invariant may be unchanged. | Named AVD exists or can be created by the user | `bootstrapped` |
-| `LoadContent` | Boot/reuse AVD (may launch `emulator.exe`), root/nohup, transactional content, ensure/verify root bind, then stop. No APKs, dining settings, grants, Appium, or Metro. | `-DepotEntry <entry>` | `content_loaded_restart_required` |
-| `Dining` | Full restaurant setup: transactional content, APK build+install, nested rnzapp storage grants, dining settings. Does not restart zapp. | `-DepotEntry <entry>` | `dining_configured_restart_required` |
-| `Demo` | Same as Dining with DemoMode | `-DepotEntry <entry>` | `dining_configured_restart_required` |
+| `Setup` | Boot (create AVD if missing), ensure APKs (`apk_build_or_reuse`), install, transactional content, StartZapp, verify. No Appium, no developer-settings merge, no RN proof. | `-DepotEntry <entry>` | `ready` or `restart_required` |
+| `Boot` | Create/boot the named AVD and make it usable (root/nohup/SELinux/content-root are internals) | Android SDK emulator, adb, and (if missing) sdkmanager/avdmanager | `booted` |
+| `LoadContent` | Boot internals plus transactional content, then stop. No APKs, settings merge, grants, Appium, or Metro. | `-DepotEntry <entry>` | `content_loaded_restart_required` |
 | `Build` | Host APK build completed | Frontend + rnzapp worktrees | `artifacts_built` |
-| `Install` | Provenance-validated APKs plus nested rnzapp storage grants on the selected AVD. Does not restart zapp. May launch `emulator.exe`. | Running/bootable AVD; encoded APKs | `artifacts_installed_restart_required` |
-| `RestartZapp` | Approved zapp restart + read-only ZActivity check on an already-running AVD. No content/build/install/settings/Appium. | Named AVD already running and booted; explicit user approval | `zapp_restarted` |
+| `Install` | Provenance-validated APKs on the selected AVD. Does not restart zapp. May launch `emulator.exe`. | Running/bootable AVD; encoded APKs | `artifacts_installed_restart_required` |
+| `StartZapp` | Launch zapp if stopped; approval gate for one force-stop restart if already running. Never stops rnzapp. | Named AVD already running and booted; invoking this profile is approval | `zapp_started` |
 | `VerifyEnvironment` | Read-only baseline (acquires AVD lock, does not mutate) | Named AVD already running and booted | `environment_verified` |
 | `BeginRnLaunchProof` | Observation-only token | AVD already running; ZActivity foreground; packages/content/settings/grants already observable | `rn_proof_begun` |
 | `CompleteRnLaunchProof` | Consume token + ztester receipt | Token + structured receipt; same AVD | `rn_launch_verified` |
 
-`READY` is profile-specific. Never treat a generic "test env ready" as dining_ready or RN proof. No profile emits `dining_ready` or `artifacts_installed`. Dining/Install/LoadContent do **not** restart zapp. Ask first, then invoke `-Profile RestartZapp` separately. Do not pass `-RestartZapp` on Dining or Install.
+`READY` is profile-specific. Never treat a generic "test env ready" as RN proof. No profile emits `dining_ready` or `artifacts_installed`. Setup ends `ready` when ZActivity is foreground, or `restart_required` when zapp is already running. LoadContent and Install do **not** restart zapp. Ask first, then invoke `-Profile StartZapp` separately.
 
-`MutatesHostProcesses` means persistent host-process effects (`emulator.exe`, Appium, Metro). Gradle is `MutatesBuild` only. `LoadContent` and `Install` set it true because they may launch `emulator.exe`. `Build` is false. `RestartZapp`, `VerifyEnvironment`, and RN proof require adb only and do not require `emulator.exe`.
+`MutatesHostProcesses` means persistent host-process effects (`emulator.exe`, Appium, Metro). Gradle is `MutatesBuild` only. `Setup`, `LoadContent`, and `Install` set it true because they may launch `emulator.exe`. `Build` is false. `StartZapp`, `VerifyEnvironment`, and RN proof require adb only and do not require `emulator.exe`.
+
+## Fast path
 
 ```powershell
-& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile Dining -DepotEntry <entry> -PlanOnly
-& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile Dining -DepotEntry <entry>
-# After explicit user approval only:
-& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile RestartZapp
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile Setup -DepotEntry <entry> -PlanOnly
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile Setup -DepotEntry <entry>
+# If TERMINAL_STATE=restart_required, after explicit user approval only:
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile StartZapp
 ```
+
+Optional RN proof is a separate two-phase sequence (below). It is not part of Setup.
 
 Legacy switches still compile through the same plan. Ambiguous mixes are rejected. `-RequireRnLaunch` is rejected (old 90s human-tap wait). Use the two-phase proof instead.
 
-## Proof sequence (not part of Dining)
+## Focused advanced operations
+
+Use these instead of Setup when the user asked for a single slice.
+
+- **Boot** — create the named AVD if missing, boot it, and make it usable. No APKs, content, or zapp start.
+- **Build** — host APK compile only. No emulator, adb, or `emulator.exe`.
+- **Install** — provenance-validated APKs onto the selected AVD. May launch `emulator.exe`. Does not start zapp.
+- **LoadContent** — transactional depot content plus root bind. Sibling skill `load-emulator-content`.
+- **StartZapp** — approval gate. Launch if stopped (monkey, no force-stop). If already running, this invocation is approval for one force-stop of `com.ttm.zapp` then launcher start. Never stops rnzapp.
+- **VerifyEnvironment** — read-only baseline. Requires Appium+UiAutomator2 already observable; does not start them.
+- **RN proof** — `BeginRnLaunchProof` then ztester semantic click then `CompleteRnLaunchProof`. Never boots an AVD.
+
+```powershell
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile Boot
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile Build
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile Install
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile LoadContent -DepotEntry <entry>
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile StartZapp
+& "<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile VerifyEnvironment
+```
+
+## Proof sequence (not part of Setup)
 
 Environment setup is NOT RN behavioral proof. `-Profile BeginRnLaunchProof` never launches an AVD.
 
@@ -110,33 +134,31 @@ $receipt = @{
 
 `-ManualRnLaunchWait` is an explicit human diagnostic only — never report it as automated proof.
 
-`monkey` alone is **not** a restart. If zapp was already running when rnzapp was installed, DUI's static `RNMapping` is stale. After explicit permission, the restart is:
+`monkey` alone is **not** a restart. If zapp was already running when rnzapp was installed, DUI's static `RNMapping` is stale. After explicit permission, invoke `-Profile StartZapp` (do not embed restart on Setup, LoadContent, or Install). The approved restart is:
 
 ```
 adb -s emulator-5554 shell am force-stop com.ttm.zapp
 adb -s emulator-5554 shell monkey -p com.ttm.zapp -c android.intent.category.LAUNCHER 1
 ```
 
-or `-Profile RestartZapp` (legacy `-RestartZapp` alone). Does not stop rnzapp. Do not embed `-RestartZapp` on Dining or Install.
-
-Dining/Demo enforce:
+Setup / Boot / Install / LoadContent enforce:
 
 - `ro.kernel.qemu.avd_name` (fallback `ro.boot.qemu.avd_name`) matches `-AvdName`
 - `/data` >= 10G and free space > slim source when `-DepotEntry` is set
-- same inode on `/data/ziosk`, `/data/media/0/ziosk`, `/sdcard/ziosk` plus a content file on all three; Dining/Demo fail if `/data/ziosk/content` is empty
-- `pm path com.ttm.zapp` and `pm path com.ttm.rnzapp`
-- `com.ttm.rnzapp` has `READ_EXTERNAL_STORAGE` + `WRITE_EXTERNAL_STORAGE` granted (without this, rnzapp gets EACCES on `/storage/emulated/0/ziosk` and immediately bounces OE back to legacy)
-- proof-ready also requires a read-only `appops get com.ttm.rnzapp LEGACY_STORAGE` of `allow` (never `appops set` during proof)
-- dining proof settings: exact `global.RN.orderentry.enabled` value `true` and `Global.DemoMode` value `false` (Demo profile expects `true`)
+- same inode on `/data/ziosk`, `/data/media/0/ziosk`, `/sdcard/ziosk` plus a content file on all three; Setup/LoadContent fail if `/data/ziosk/content` is empty
+- `pm path com.ttm.zapp` and `pm path com.ttm.rnzapp` after Setup/Install
+- Setup loads depot `content/`, `settings/`, and optional `Settings_Developer.xml` unchanged. It does not merge RN or inactivity flags.
 - no logcat `Attempting to play video file that does not exist: /data/ziosk/`
-- after approved `-Profile RestartZapp`: `com.ttm.zapp/.ZActivity`
+- after approved `-Profile StartZapp`: `com.ttm.zapp/.ZActivity`
 - after `-Profile CompleteRnLaunchProof` (same token as begin; `-RnLaunchZtesterReceipt` required): structured ztester android_observe + android_click receipt (before observation_id, semantic selector target_ref/id/accessibility_id/text, optional diagnostic target label, destination package/activity `com.ttm.rnzapp`, after observation_id + a real transition change). Canonical screen names are live content, not a hardcoded contract. Then every timestamped post-marker `Launching External Application` is evaluated and one candidate must be followed by correlated `com.ttm.rnzapp` package/component evidence within the bounded window (year inferred from the proof record UTC so Dec 31 → Jan 1 stays monotonic), then process/resume evidence after that same candidate within the window unless foreground is already rnzapp, and no zapp/rnzapp/Ziosk-storage crash/EACCES after the marker. Unrelated app crashes do not fail RN proof. Setup or begin alone is never RN proof. Proof-only invocations never boot an AVD.
 
-POS: `-PosAddress host:port` on Dining/Demo. Appium: `appium` on PATH, else `npx --yes appium`, else `-AppiumCmd` (Bootstrap/Dining/Demo only).
+Proof-ready also requires packages, content, storage grants, and developer settings to already be observable (read-only). `com.ttm.rnzapp` needs `READ_EXTERNAL_STORAGE` + `WRITE_EXTERNAL_STORAGE` granted and a read-only `appops get com.ttm.rnzapp LEGACY_STORAGE` of `allow` (never `appops set` during proof). Setup does not grant these.
 
-**Cold boot:** bind-mount, nohup, and `setenforce 0` do not survive reboot. Re-run `-Profile Bootstrap` or `-Profile LoadContent -DepotEntry <entry>` (content-only) or `-Profile Dining -DepotEntry <entry>` (full restaurant). Do not rebuild APKs just to restore the bind.
+POS: `-PosAddress` is accepted on Setup as an unused extra for later testing; Setup does not write it. Appium is not started by Setup or Boot. `VerifyEnvironment` requires Appium+UiAutomator2 already running.
 
-**Recovery:** `VerifyEnvironment` is read-only and takes the AVD lock without mutating. `Build` never needs an emulator, adb, or `emulator.exe`. `Install` does not rewrite content or settings and does not start Appium, but it may launch `emulator.exe`. `LoadContent` does not build, install, write dining settings, grant permissions, or start Appium; it may launch `emulator.exe`.
+**Cold boot:** bind-mount, nohup, and `setenforce 0` do not survive reboot. Re-run `-Profile Boot` or `-Profile Setup -DepotEntry <entry>`. Do not rebuild APKs just to restore the bind.
+
+**Recovery:** `VerifyEnvironment` is read-only and takes the AVD lock without mutating. `Build` never needs an emulator, adb, or `emulator.exe`. `Install` does not rewrite content or settings and does not start Appium, but it may launch `emulator.exe`. `LoadContent` does not build, install, merge settings, grant permissions, or start Appium; it may launch `emulator.exe`.
 
 **Test honesty:** plugin tests are static/fake-tested (no real adb/emulator/Appium/ztester/Gradle). Real-emulator verification is a separate gated step and is not claimed by this suite.
 
@@ -144,11 +166,15 @@ POS: `-PosAddress host:port` on Dining/Demo. Appium: `appium` on PATH, else `npx
 
 ### 1. Discover and start the AVD
 
+Prefer `-Profile Boot` or `-Profile Setup -DepotEntry <entry>`. Boot creates the named AVD if it is missing.
+
 ```powershell
 & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -list-avds
 ```
 
-Verified name: `zapp-regression-api29-x86`. Also seen: `zapp-regression-api24-x86`. **Do not assume the AVD exists.** If missing, create it (this is not automatic):
+Verified name: `zapp-regression-api29-x86`. Also seen: `zapp-regression-api24-x86`.
+
+Manual create (only if Boot cannot run sdkmanager/avdmanager):
 
 ```powershell
 $sdk = "$env:LOCALAPPDATA\Android\Sdk"
@@ -164,7 +190,7 @@ Start **without** `-writable-system` (day-to-day):
 & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd zapp-regression-api29-x86
 ```
 
-`Start-ZioskTestEnv.ps1` boots this AVD if the serial is absent **during setup**. `-BeginRnLaunchProof` / `-CompleteRnLaunchProof` / `-ManualRnLaunchWait` never launch an AVD: they resolve the already-running exact AVD by name, pin numeric `transport_id`, require `sys.boot_completed=1`, and fail if the AVD is absent, offline, or not booted.
+`Start-ZioskTestEnv.ps1` boots this AVD if the serial is absent **during Setup/Boot**. `-BeginRnLaunchProof` / `-CompleteRnLaunchProof` / `-ManualRnLaunchWait` never launch an AVD: they resolve the already-running exact AVD by name, pin numeric `transport_id`, require `sys.boot_completed=1`, and fail if the AVD is absent, offline, or not booted.
 
 Confirm:
 
@@ -174,7 +200,7 @@ adb devices -l
 
 Expect `emulator-5554 ... model:Android_SDK_built_for_x86`. If a Z600 is also attached, use only the emulator serial.
 
-Do not assume `com.ttm.zapp` is installed. If missing, run `"<plugin-root>\scripts\Build-ZioskX86Apks.ps1" -Install`.
+Do not assume `com.ttm.zapp` is installed. If missing, run `-Profile Setup -DepotEntry <entry>` or `"<plugin-root>\scripts\Build-ZioskX86Apks.ps1" -Install`.
 
 ### 2. Load content
 
@@ -188,9 +214,10 @@ Depot folders are **any** `C:\system_depot\*` child. Slim push only — no `jets
 
 ### 3. Companion APKs
 
-Do not invent Gradle lines. Always:
+Setup always ensures APKs: reuse matching provenance sidecars or build missing/stale artifacts, then install. Do not invent Gradle lines. Focused build/install:
 
 ```powershell
+& "<plugin-root>\scripts\Build-ZioskX86Apks.ps1" -EnsureApks -Install
 & "<plugin-root>\scripts\Build-ZioskX86Apks.ps1" -Install
 ```
 
@@ -201,23 +228,20 @@ Pinned recipes inside that script:
 | zApp | JDK 11 (`C:\Program Files\OpenLogic\jdk-11.0.30.7-hotspot`) | `:Applications:zApp:assembleX86Debug` | `Applications\zApp\build\outputs\apk\x86\debug\zApp-x86-debug.apk` |
 | rnzapp | JDK 17 (`C:\Program Files\Microsoft\jdk-17.0.19.10-hotspot`) | `assembleRelease -PreactNativeArchitectures=x86` + debug keystore; Gradle from a subst drive (R:/S:/…); then strip arm/x86_64 and resign | `android\app\build\outputs\apk\release\app-release-x86.apk` — x86-only (rejects fat/arm) and must contain `lib/x86/libreactnativequickcrypto.so`, `lib/x86/libcrypto.so`, `lib/x86/libhermes.so` |
 
-`-Install` is `adb -s emulator-* install -r` only. After any `com.ttm.*` install, **ask** to restart zapp so DUI re-enumerates preload (`IsAppRunning` / static `RNMapping` in `DUIAppInitializer.cpp`). Installing rnzapp while zapp is already running does **not** fix `GOTOAPP rnOrderEntry`.
+`-Install` is `adb -s emulator-* install -r` only. After any `com.ttm.*` install, **ask** to invoke `-Profile StartZapp` so DUI re-enumerates preload (`IsAppRunning` / static `RNMapping` in `DUIAppInitializer.cpp`). Installing rnzapp while zapp is already running does **not** fix `GOTOAPP rnOrderEntry`.
 
 ### 4. Concept flags (domain notes, not behavior)
 
-These restaurant names are examples of content that may already be in `C:\system_depot`. They are not script defaults or test prerequisites.
+These restaurant names are examples of content that may already be in `C:\system_depot`. They are not script defaults or test prerequisites. Setup loads depot settings unchanged.
 
-| Example content | Home | Flags |
+| Example content | Home | Flags that may already be in the depot |
 |---|---|---|
 | Example: Cheddars | Native SSP `HOMENoCheck` | `Global.DemoMode=false`, `global.RN.orderentry.enabled=true` (OE tiles still need rnzapp) |
 | Example: FogoPro | `FrmAPKLauncher` → `rnstHome` | rnzapp required; no native home fallback |
-| Demo overlay | n/a | Use `-Profile Demo`. Dining must not force DemoMode. |
-
-`-Profile Dining` writes dining defaults. `-Profile Demo` writes DemoMode.
 
 ### 5. Launch or restart zapp
 
-Nexus Launcher is HOME — zapp does not auto-start.
+Nexus Launcher is HOME — zapp does not auto-start. Prefer `-Profile StartZapp`.
 
 Cold launch (zapp not running):
 
@@ -225,7 +249,7 @@ Cold launch (zapp not running):
 adb -s emulator-5554 shell monkey -p com.ttm.zapp -c android.intent.category.LAUNCHER 1
 ```
 
-Restart after APK install or flag change — **only with user permission**:
+Restart after APK install or flag change — **only with user permission** (`-Profile StartZapp`):
 
 ```
 adb -s emulator-5554 shell am force-stop com.ttm.zapp
@@ -238,7 +262,7 @@ Expect `mResumedActivity` = `com.ttm.zapp/.ZActivity`. Do not force-stop `com.tt
 
 On AOSP emulators `/system/xbin/nohup` is missing. zapp retries `Stop com.ttm.rnzapp` ~20 times (~4.5 min splash). **Not a hang.**
 
-`Start-ZioskTestEnv.ps1` applies this. Manual:
+`Start-ZioskTestEnv.ps1` applies this during Boot/Setup. Manual:
 
 ```
 adb -s emulator-5554 root
@@ -247,19 +271,19 @@ adb -s emulator-5554 shell "/system/xbin/nohup echo OK"
 adb -s emulator-5554 shell setenforce 0
 ```
 
-Expect `OK`. **Do not use `adb remount`.** Bind + permissive do not survive reboot — re-run the env script.
+Expect `OK`. **Do not use `adb remount`.** Bind + permissive do not survive reboot — re-run Boot or Setup.
 
 Permanent option (not default): start with `-writable-system`, `adb disable-verity`, reboot, remount, real `/system/xbin/nohup` symlink.
 
 ### 7. POS connectivity
 
-`-PushDevSettings` preserves an existing `dev.posaddressoverride` or writes `192.168.17.21:7720`. Use the address the user provides. Confirm: `Got version from POS Agent`.
+`-PushDevSettings` remains a separate merge for advanced testing. Setup does not write `dev.posaddressoverride`. Confirm: `Got version from POS Agent`.
 
 ### 8. RN behavioral proof (ztester)
 
 Environment setup and `-BeginRnLaunchProof` are not proof. Proof is begin → ztester semantic click → complete with a receipt. Proof-only calls never boot an AVD.
 
-1. Call `-BeginRnLaunchProof`. It fails closed unless `com.ttm.zapp/.ZActivity` is already foreground and packages/content/settings/storage grants are already observable (read-only; no `pm grant`, no `appops set`, no settings writes, no restart). Settings must parse `global.RN.orderentry.enabled=true` and `Global.DemoMode=false`. Storage includes a read-only `appops get` of `LEGACY_STORAGE: allow`. Keep `RN_LAUNCH_PROOF_TOKEN`. `STATE=begun` / `VERIFIED=false` / `AUTOMATED=false`.
+1. Call `-BeginRnLaunchProof`. It fails closed unless `com.ttm.zapp/.ZActivity` is already foreground and packages/content/settings/storage grants are already observable (read-only; no `pm grant`, no `appops set`, no settings writes, no restart). Storage includes a read-only `appops get` of `LEGACY_STORAGE: allow`. Keep `RN_LAUNCH_PROOF_TOKEN`. `STATE=begun` / `VERIFIED=false` / `AUTOMATED=false`.
 2. Use the installed **ztester** MCP. `android_observe`, then `android_click` with `by=target_ref` on the user-intended semantic control that is expected to invoke rnzapp, chosen from the live hierarchy and current content. Do not assume a named tile or screen. Keep:
    - before: `android_observe.observation_id`
    - target: `hierarchy.targets[].ref` (or a unique `id` / `accessibility_id` / `text` selector — never x/y)
@@ -291,19 +315,19 @@ Missing `/system/xbin/nohup` — step 6 / env script.
 `adb -s emulator-5554 root` first.
 
 ### zapp not foreground
-Nexus Launcher is HOME. Monkey launch (step 5).
+Nexus Launcher is HOME. `-Profile StartZapp` or monkey launch (step 5).
 
 ### Content / video missing
-x86 zApp reads `/sdcard/ziosk/`; layouts use `/data/ziosk/`. Re-run bind (`load-emulator-content` or env script). Confirm matching inodes.
+x86 zApp reads `/sdcard/ziosk/`; layouts use `/data/ziosk/`. Re-run bind (`load-emulator-content` or Setup). Confirm matching inodes.
 
 ### OE tile blank / `Launching with: command = rnOrderEntry` and no `Found the app`
-rnzapp missing at DUI start, or `global.RN.orderentry.enabled` false. Install via `Build-ZioskX86Apks.ps1`, set flags, **ask** to restart zapp.
+rnzapp missing at DUI start, or `global.RN.orderentry.enabled` false in depot settings. Ensure APKs via Setup or `Build-ZioskX86Apks.ps1`, **ask** to invoke `-Profile StartZapp`.
 
 ### Wrong device
 `adb devices -l`. Always `-s emulator-*`.
 
 ### AVD missing
-Print the create commands in step 1. Do not download images without asking (long).
+`-Profile Boot` or `-Profile Setup` creates it. Do not download images without asking if Boot cannot reach sdkmanager (long).
 
 ### Full disk
 Do not push `jetstream/files`. Recreate AVD with 10G userdata if needed.

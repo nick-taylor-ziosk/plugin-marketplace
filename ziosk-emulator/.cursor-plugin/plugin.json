@@ -1,7 +1,7 @@
 {
   "name": "ziosk-emulator",
-  "version": "0.3.0",
-  "description": "Named-profile Plan/Apply/Verify workflows for a stock AOSP Ziosk emulator. Approval and ztester phases remain; this is not one-command dining-ready.",
+  "version": "0.4.0",
+  "description": "Named-profile Plan/Apply/Verify workflows for a stock AOSP Ziosk emulator. Primary path is -Profile Setup -DepotEntry <entry>; StartZapp is the approval gate.",
   "author": {
     "name": "Ryan Vyas"
   },

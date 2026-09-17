@@ -10,14 +10,14 @@ $script:MarketplaceManifest = Join-Path (Split-Path -Parent $script:PluginRoot) 
 Import-Module -Name $script:WorkflowModule -Force
 . $script:StartScript
 
-$script:DiningReadySrc = ${function:Assert-DiningReady}.ToString()
+$script:SetupVerifySrc = ${function:Assert-SetupReadOnly}.ToString()
+$script:BootVerifySrc = ${function:Assert-BootReadOnly}.ToString()
 $script:MainSrc = ${function:Invoke-StartZioskTestEnvMain}.ToString()
 $script:EnvVerifySrc = ${function:Assert-ZioskEnvironmentReadOnly}.ToString()
-$script:DiningSettingsSrc = ${function:Assert-DiningSettingsReadOnly}.ToString()
-$script:DiningPackagesSrc = ${function:Assert-DiningPackagesPresentReadOnly}.ToString()
-$script:BootstrapVerifySrc = ${function:Assert-BootstrapReadOnly}.ToString()
+$script:PackageSrc = ${function:Assert-DiningPackagesPresentReadOnly}.ToString()
+$script:UsableSrc = ${function:Assert-EmulatorUsableReadOnly}.ToString()
 $script:BootstrapInvariantSrc = ${function:Assert-BootstrapInvariantsReadOnly}.ToString()
-$script:LegacyStorageSrc = ${function:Assert-RnzappLegacyStorageAllowed}.ToString()
+$script:ApkScriptSrc = ${function:Invoke-X86ApkScript}.ToString()
 $script:SpyCalls = New-Object System.Collections.Generic.List[string]
 
 function Reset-WorkflowParams {
@@ -45,6 +45,8 @@ function Reset-WorkflowParams {
     $script:WorkflowApplyLog = $null
     $script:WorkflowVerifyLog = $null
     $script:LastBootstrapVerifyFacts = $null
+    $script:ZappRestartStillRequired = $false
+    $script:FakeZappAlreadyRunning = $false
     $script:AdbRunner = $null
     $script:HttpGet = $null
     $script:UiAutomator2Probe = $null
@@ -73,6 +75,7 @@ function Install-WorkflowSpies {
     function script:Wait-BootCompleted { Record-WorkflowSpy "Wait-BootCompleted" }
     function script:Assert-AvdName { Record-WorkflowSpy "Assert-AvdName" }
     function script:Ensure-NohupAndSelinux { Record-WorkflowSpy "Ensure-NohupAndSelinux" }
+    function script:Invoke-EmulatorBoot { Record-WorkflowSpy "Invoke-EmulatorBoot" }
     function script:Push-DepotEntryIfRequested { Record-WorkflowSpy "Push-DepotEntryIfRequested" }
     function script:Ensure-ContentBindMount { Record-WorkflowSpy "Ensure-ContentBindMount" }
     function script:Invoke-X86ApkScript { Record-WorkflowSpy "Invoke-X86ApkScript" }
@@ -82,6 +85,10 @@ function Install-WorkflowSpies {
     function script:Push-DevSettingsIfRequested { Record-WorkflowSpy "Push-DevSettingsIfRequested" }
     function script:Grant-RnzappStoragePermissions { Record-WorkflowSpy "Grant-RnzappStoragePermissions" }
     function script:Restart-ZappIfRequested { Record-WorkflowSpy "Restart-ZappIfRequested" }
+    function script:Invoke-StartZapp {
+        Record-WorkflowSpy "Invoke-StartZapp"
+        $script:ZappRestartStillRequired = [bool]$script:FakeZappAlreadyRunning
+    }
     function script:Assert-ToolsPresent {
         param(
             [bool]$RequireAdb = $false,
@@ -96,6 +103,7 @@ function Install-WorkflowSpies {
     function script:Assert-RunningAvdForProof { Record-WorkflowSpy "Assert-RunningAvdForProof" }
     function script:Assert-RunningAvdForVerify { Record-WorkflowSpy "Assert-RunningAvdForVerify" }
     function script:Assert-RunningAvdForRestart { Record-WorkflowSpy "Assert-RunningAvdForRestart" }
+    function script:Assert-RunningAvdForStartZapp { Record-WorkflowSpy "Assert-RunningAvdForStartZapp" }
     function script:Assert-RnzappLegacyStorageAllowed { Record-WorkflowSpy "Assert-RnzappLegacyStorageAllowed" }
     function script:Assert-ZActivityForegroundReadOnly { Record-WorkflowSpy "Assert-ZActivityForegroundReadOnly" }
     function script:Start-RnLaunchProof { Record-WorkflowSpy "Start-RnLaunchProof"; return "token" }
@@ -107,6 +115,8 @@ function Install-WorkflowSpies {
     function script:Assert-TripleContentRoot { Record-WorkflowSpy "Assert-TripleContentRoot" }
     function script:Assert-DiningSettingsReadOnly { Record-WorkflowSpy "Assert-DiningSettingsReadOnly" }
     function script:Assert-BootstrapReadOnly { Record-WorkflowSpy "Assert-BootstrapReadOnly" }
+    function script:Assert-BootReadOnly { Record-WorkflowSpy "Assert-BootReadOnly" }
+    function script:Assert-SetupReadOnly { Record-WorkflowSpy "Assert-SetupReadOnly" }
     function script:Assert-BuildHostOnly { Record-WorkflowSpy "Assert-BuildHostOnly" }
     function script:Assert-InstallPackagesReadOnly { Record-WorkflowSpy "Assert-InstallPackagesReadOnly" }
     function script:Assert-ZioskEnvironmentReadOnly { Record-WorkflowSpy "Assert-ZioskEnvironmentReadOnly" }
@@ -124,98 +134,123 @@ function New-PlanRequest {
 
 Add-EmulatorTest "preferred profiles are named from stable actions" {
     $names = Get-ZioskWorkflowPreferredProfiles
-    foreach ($expected in @("Bootstrap", "LoadContent", "Dining", "Demo", "Build", "Install", "RestartZapp", "VerifyEnvironment", "BeginRnLaunchProof", "CompleteRnLaunchProof")) {
+    foreach ($expected in @("Setup", "Boot", "LoadContent", "Build", "Install", "StartZapp", "VerifyEnvironment", "BeginRnLaunchProof", "CompleteRnLaunchProof")) {
         Assert-True ($names -contains $expected) "missing profile $expected"
     }
-    Assert-False ($names -contains "Cheddars") "profiles must not be restaurant names"
-    Assert-False ($names -contains "Fogo") "profiles must not be restaurant names"
+    foreach ($gone in @("Dining", "Demo", "Bootstrap", "RestartZapp", "Cheddars", "Fogo")) {
+        Assert-False ($names -contains $gone) "preferred profiles must not include $gone"
+    }
 }
 
-Add-EmulatorTest "Dining and Demo require DepotEntry" {
+Add-EmulatorTest "Setup requires DepotEntry" {
     Assert-Throws {
-        Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Dining" })
-    } -Pattern "Dining requires -DepotEntry" -Message "Dining without DepotEntry"
-    Assert-Throws {
-        Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Demo" })
-    } -Pattern "Demo requires -DepotEntry" -Message "Demo without DepotEntry"
+        Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Setup" })
+    } -Pattern "Setup requires -DepotEntry" -Message "Setup without DepotEntry"
 }
 
-Add-EmulatorTest "Dining plan is content-agnostic and restart-required by default" {
+Add-EmulatorTest "Setup plan is content-agnostic and compiles through ready or restart_required" {
     $plan = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-            Profile    = "Dining"
+            Profile    = "Setup"
             DepotEntry = "SampleConcept"
         })
-    Assert-Equal "Dining" $plan.Profile "profile"
-    Assert-Equal "dining_configured_restart_required" $plan.TerminalState "terminal"
-    Assert-True $plan.RestartRequired "restart required"
+    Assert-Equal "Setup" $plan.Profile "profile"
+    Assert-Equal "ready" $plan.TerminalState "default terminal"
+    Assert-True ($plan.PossibleTerminalStates -contains "ready") "possible ready"
+    Assert-True ($plan.PossibleTerminalStates -contains "restart_required") "possible restart_required"
+    Assert-True $plan.RestartRequired "plan records restart may be required"
     Assert-True $plan.RequiresDepotEntry "requires depot"
-    Assert-True ($plan.ApplySteps -contains "Push-DepotEntryIfRequested") "content apply"
+    Assert-True ($plan.ApplySteps -contains "Invoke-EmulatorBoot") "boot apply"
     Assert-True ($plan.ApplySteps -contains "Invoke-X86ApkScript") "apk apply"
-    Assert-True ($plan.ApplySteps -contains "Push-DevSettingsIfRequested") "settings apply"
-    Assert-False ($plan.ApplySteps -contains "Grant-RnzappStoragePermissions") "dining does not grant"
-    Assert-False ($plan.ApplySteps -contains "Restart-ZappIfRequested") "restart not implied"
-    Assert-True ($plan.Effects -contains "apk_build_and_install") "dining always builds and installs"
-    Assert-True ($plan.Effects -contains "rnzapp_storage_permissions") "dining nested install grants"
-    Assert-False ($plan.Effects -contains "apk_build_or_reuse") "dining does not claim reuse"
-    Assert-False ($plan.Effects -contains "apk_build") "dining uses apk_build_and_install"
-    Assert-True $plan.MutatesHostProcesses "dining may launch emulator.exe"
-    Assert-True $plan.RequiresHostAdbTools "dining needs adb"
-    Assert-True $plan.RequiresHostEmulatorTools "dining may boot AVD"
-    Assert-True $plan.Effective.PushDevSettings "dining implies settings"
-    Assert-False $plan.Effective.DemoMode "dining is not demo"
-    Assert-False $plan.Effective.RestartZapp "dining does not restart"
-    Assert-True ($plan.VerifySteps -contains "Assert-DiningSettingsReadOnly") "exact settings verify"
-    Assert-True ($plan.VerifySteps -contains "Assert-RnzappStorageGranted") "storage verify"
-    Assert-True ($plan.VerifySteps -contains "Assert-RnzappLegacyStorageAllowed") "LEGACY_STORAGE verify"
+    Assert-True ($plan.ApplySteps -contains "Push-DepotEntryIfRequested") "content apply"
+    Assert-True ($plan.ApplySteps -contains "Ensure-ContentBindMount") "bind apply"
+    Assert-True ($plan.ApplySteps -contains "Invoke-StartZapp") "start apply"
+    Assert-Equal "Assert-SetupReadOnly" ($plan.VerifySteps -join ",") "setup verify"
+    Assert-True ($plan.Effects -contains "apk_build_or_reuse") "setup ensures APKs"
+    Assert-True ($plan.Effects -contains "apk_install") "setup installs"
+    Assert-True ($plan.Effects -contains "conditional_zapp_start") "setup starts conditionally"
+    Assert-False ($plan.ApplySteps -contains "Ensure-Appium") "setup does not start Appium"
+    Assert-False ($plan.ApplySteps -contains "Push-DevSettingsIfRequested") "setup does not write settings"
+    Assert-False ($plan.Effects -contains "apk_build") "setup uses apk_build_or_reuse"
+    Assert-True $plan.MutatesHostProcesses "setup may launch emulator.exe"
+    Assert-True $plan.MutatesBuild "setup may build"
+    Assert-True $plan.RequiresHostAdbTools "setup needs adb"
+    Assert-True $plan.RequiresHostEmulatorTools "setup may boot AVD"
+    Assert-False $plan.Effective.PushDevSettings "setup does not merge settings"
+    Assert-False $plan.Effective.DemoMode "setup is not a DemoMode profile"
+    Assert-False $plan.Effective.RestartZapp "setup does not approve force-stop"
+    Assert-True $plan.Effective.BuildX86Apks "setup builds or reuses"
+    Assert-True $plan.Effective.InstallX86Apks "setup installs"
     Assert-False ([string]$plan.ReadyMeaning -match "Test env ready") "no generic ready"
 }
 
-Add-EmulatorTest "Dining and Install reject embedded RestartZapp" {
+Add-EmulatorTest "Setup LoadContent and Install reject embedded RestartZapp" {
     Assert-Throws {
         Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-                Profile     = "Dining"
+                Profile     = "Setup"
                 DepotEntry  = "SampleConcept"
                 RestartZapp = $true
             })
-    } -Pattern "Invoke -Profile RestartZapp separately" -Message "Dining+RestartZapp"
-    Assert-Throws {
-        Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-                Profile     = "Demo"
-                DepotEntry  = "SampleConcept"
-                RestartZapp = $true
-            })
-    } -Pattern "Invoke -Profile RestartZapp separately" -Message "Demo+RestartZapp"
+    } -Pattern "already defines -RestartZapp" -Message "Setup+RestartZapp"
     Assert-Throws {
         Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
                 Profile     = "Install"
                 RestartZapp = $true
             })
-    } -Pattern "Invoke -Profile RestartZapp separately" -Message "Install+RestartZapp"
+    } -Pattern "Invoke -Profile StartZapp separately" -Message "Install+RestartZapp"
     Assert-Throws {
         Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
                 Profile     = "LoadContent"
                 DepotEntry  = "SampleConcept"
                 RestartZapp = $true
             })
-    } -Pattern "Invoke -Profile RestartZapp separately" -Message "LoadContent+RestartZapp"
+    } -Pattern "Invoke -Profile StartZapp separately" -Message "LoadContent+RestartZapp"
 }
 
-Add-EmulatorTest "Demo is an explicit DemoMode variant" {
-    $plan = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-            Profile    = "Demo"
+Add-EmulatorTest "deprecated Dining Demo Bootstrap and RestartZapp are rejected with migration text" {
+    Assert-Throws {
+        Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Dining"; DepotEntry = "SampleConcept" })
+    } -Pattern "Dining is no longer a profile" -Message "Dining rejected"
+    Assert-Throws {
+        Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Demo"; DepotEntry = "SampleConcept" })
+    } -Pattern "Demo is no longer a profile" -Message "Demo rejected"
+    Assert-Throws {
+        Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Bootstrap" })
+    } -Pattern "Bootstrap is now -Profile Boot" -Message "Bootstrap rejected"
+    Assert-Throws {
+        Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "RestartZapp" })
+    } -Pattern "RestartZapp is now -Profile StartZapp" -Message "RestartZapp rejected"
+    foreach ($values in @(
+            @{ Profile = "Dining"; DepotEntry = "SampleConcept" },
+            @{ Profile = "Demo"; DepotEntry = "SampleConcept" },
+            @{ Profile = "Bootstrap" },
+            @{ Profile = "RestartZapp" }
+        )) {
+        try {
+            Resolve-ZioskWorkflowPlan -Request (New-PlanRequest $values)
+            throw "expected deny"
+        }
+        catch {
+            Assert-Match $_.Exception.Message "-Profile Setup" "migration names Setup"
+        }
+    }
+}
+
+Add-EmulatorTest "StartZapp is the approval gate" {
+    $start = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "StartZapp" })
+    Assert-Equal "StartZapp" $start.Profile "profile"
+    Assert-Equal "zapp_started" $start.TerminalState "terminal"
+    Assert-True $start.Effective.RestartZapp "invoking StartZapp is approval"
+    Assert-Equal "Assert-RunningAvdForStartZapp,Invoke-StartZapp" ($start.ApplySteps -join ",") "start apply"
+    Assert-Equal "Assert-ZActivityForegroundReadOnly" ($start.VerifySteps -join ",") "start verify"
+    Assert-Match ($start.Notes -join " ") "force-stop" "notes name the force-stop gate"
+    Assert-False $start.RequiresHostEmulatorTools "start does not need emulator.exe"
+    Assert-False $start.MutatesHostProcesses "start does not launch emulator.exe"
+    $setup = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
+            Profile    = "Setup"
             DepotEntry = "SampleConcept"
         })
-    Assert-Equal "Demo" $plan.Profile "profile"
-    Assert-True $plan.Effective.DemoMode "demo flag"
-    Assert-True ($plan.Effects -contains "rnzapp_storage_permissions") "demo nested install grants"
-    Assert-Equal "dining_configured_restart_required" $plan.TerminalState "demo still needs restart"
-    Assert-Throws {
-        Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-                Profile    = "Dining"
-                DepotEntry = "SampleConcept"
-                DemoMode   = $true
-            })
-    } -Pattern "Use -Profile Demo" -Message "Dining+DemoMode is a conflict"
+    Assert-False $setup.Effective.RestartZapp "Setup does not approve force-stop"
+    Assert-True ($setup.ApplySteps -contains "Invoke-StartZapp") "Setup still calls StartZapp"
 }
 
 Add-EmulatorTest "Build plan never includes AVD Appium content or settings" {
@@ -231,9 +266,9 @@ Add-EmulatorTest "Build plan never includes AVD Appium content or settings" {
     Assert-False ($plan.Effects -contains "apk_build_or_reuse") "build does not claim reuse"
     Assert-Match $plan.ReadyMeaning "build completed" "build meaning is completed, not reused"
     foreach ($forbidden in @(
-            "Start-AvdIfNeeded", "Ensure-Appium", "Push-DepotEntryIfRequested",
+            "Start-AvdIfNeeded", "Invoke-EmulatorBoot", "Ensure-Appium", "Push-DepotEntryIfRequested",
             "Push-DevSettingsIfRequested", "Grant-RnzappStoragePermissions",
-            "Ensure-A11yProp", "Ensure-ContentBindMount", "Assert-DiningReady"
+            "Ensure-A11yProp", "Ensure-ContentBindMount", "Invoke-StartZapp"
         )) {
         Assert-False (Test-ZioskWorkflowPlanHasStep -Plan $plan -StepName $forbidden) "Build must not include $forbidden"
     }
@@ -249,16 +284,14 @@ Add-EmulatorTest "Install plan avoids content settings and Appium" {
     Assert-True $plan.MutatesHostProcesses "install may launch emulator.exe"
     Assert-True $plan.RequiresHostEmulatorTools "install may boot AVD"
     Assert-True ($plan.Effects -contains "apk_install") "install effect"
-    Assert-True ($plan.Effects -contains "rnzapp_storage_permissions") "install nested grants"
     Assert-False ($plan.Effects -contains "apk_build") "install does not build"
     foreach ($forbidden in @(
             "Push-DepotEntryIfRequested", "Push-DevSettingsIfRequested",
-            "Ensure-Appium", "Ensure-Metro", "Grant-RnzappStoragePermissions"
+            "Ensure-Appium", "Ensure-Metro", "Grant-RnzappStoragePermissions", "Invoke-StartZapp"
         )) {
         Assert-False (Test-ZioskWorkflowPlanHasStep -Plan $plan -StepName $forbidden) "Install must not include $forbidden"
     }
     Assert-True ($plan.ApplySteps -contains "Invoke-X86ApkScript") "install applies APKs"
-    Assert-False ($plan.ApplySteps -contains "Restart-ZappIfRequested") "install does not auto-restart"
 }
 
 Add-EmulatorTest "VerifyEnvironment plan is read-only" {
@@ -277,32 +310,39 @@ Add-EmulatorTest "VerifyEnvironment plan is read-only" {
     Assert-Match $json '"mutatesDevice":false' "plan JSON records no mutation"
     foreach ($forbidden in @(
             "Grant-RnzappStoragePermissions", "Ensure-Appium", "Ensure-Metro",
-            "Push-DevSettingsIfRequested", "Push-DepotEntryIfRequested", "Start-AvdIfNeeded"
+            "Push-DevSettingsIfRequested", "Push-DepotEntryIfRequested", "Start-AvdIfNeeded",
+            "Invoke-EmulatorBoot"
         )) {
         Assert-False (Test-ZioskWorkflowPlanHasStep -Plan $plan -StepName $forbidden) "VerifyEnvironment must not include $forbidden"
     }
 }
 
-Add-EmulatorTest "Bootstrap omits content build install and settings" {
-    $plan = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Bootstrap" })
-    Assert-Equal "bootstrapped" $plan.TerminalState "terminal"
+Add-EmulatorTest "Boot omits content build install settings Appium and StartZapp" {
+    $plan = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Boot" })
+    Assert-Equal "booted" $plan.TerminalState "terminal"
+    Assert-Equal "Invoke-EmulatorBoot" ($plan.ApplySteps -join ",") "boot apply"
+    Assert-Equal "Assert-BootReadOnly" ($plan.VerifySteps -join ",") "boot verify"
     foreach ($forbidden in @(
             "Push-DepotEntryIfRequested", "Invoke-X86ApkScript",
-            "Push-DevSettingsIfRequested", "Grant-RnzappStoragePermissions"
+            "Push-DevSettingsIfRequested", "Grant-RnzappStoragePermissions",
+            "Ensure-Appium", "Ensure-Metro", "Invoke-StartZapp"
         )) {
-        Assert-False (Test-ZioskWorkflowPlanHasStep -Plan $plan -StepName $forbidden) "Bootstrap must not include $forbidden"
+        Assert-False (Test-ZioskWorkflowPlanHasStep -Plan $plan -StepName $forbidden) "Boot must not include $forbidden"
     }
-    Assert-True ($plan.ApplySteps -contains "Ensure-Appium") "bootstrap Appium"
-    Assert-False ($plan.ApplySteps -contains "Ensure-Metro") "metro only when supplied"
 }
 
-Add-EmulatorTest "Bootstrap includes Metro only when supplied" {
+Add-EmulatorTest "Setup accepts unused Metro PosAddress AppiumCmd extras" {
     $plan = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-            Profile        = "Bootstrap"
-            MetroWorktree  = "C:\ReposForAI\repos\SampleConcept"
+            Profile       = "Setup"
+            DepotEntry    = "SampleConcept"
+            MetroWorktree = "C:\ReposForAI\repos\SampleConcept"
+            PosAddress    = "127.0.0.1:7720"
+            AppiumCmd     = "appium.cmd"
         })
-    Assert-True ($plan.ApplySteps -contains "Ensure-Metro") "metro when supplied"
-    Assert-True ($plan.Effects -contains "metro_ready") "metro effect"
+    Assert-Equal "Setup" $plan.Profile "setup extras"
+    Assert-False ($plan.ApplySteps -contains "Ensure-Metro") "Setup does not apply Metro"
+    Assert-False ($plan.ApplySteps -contains "Ensure-Appium") "Setup does not start Appium"
+    Assert-False ($plan.Effects -contains "metro_ready") "Setup does not claim metro"
 }
 
 Add-EmulatorTest "RN proof profiles stay two-phase and observation-only" {
@@ -312,6 +352,7 @@ Add-EmulatorTest "RN proof profiles stay two-phase and observation-only" {
     Assert-False $begin.RequiresHostEmulatorTools "begin does not need emulator.exe"
     Assert-True ($begin.ApplySteps -contains "Start-RnLaunchProof") "begin step"
     Assert-False ($begin.ApplySteps -contains "Start-AvdIfNeeded") "begin never boots"
+    Assert-False ($begin.ApplySteps -contains "Invoke-EmulatorBoot") "begin never boots via Boot"
     $complete = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
             Profile                = "CompleteRnLaunchProof"
             RnLaunchProofToken     = "abc"
@@ -332,15 +373,15 @@ Add-EmulatorTest "conflicting legacy and profile mixes fail with migration guida
         @{ Values = @{ Profile = "Install"; DepotEntry = "SampleConcept" }; Pattern = "does not accept -DepotEntry" },
         @{ Values = @{ Profile = "Install"; InstallX86Apks = $true }; Pattern = "already defines -InstallX86Apks" },
         @{ Values = @{ Profile = "VerifyEnvironment"; PushDevSettings = $true }; Pattern = "does not accept -PushDevSettings" },
-        @{ Values = @{ Profile = "Bootstrap"; RestartZapp = $true }; Pattern = "RestartZapp is not valid" },
-        @{ Values = @{ Profile = "Bootstrap"; PosAddress = "127.0.0.1:1" }; Pattern = "does not accept -PosAddress" },
+        @{ Values = @{ Profile = "Boot"; RestartZapp = $true }; Pattern = "RestartZapp is not valid" },
+        @{ Values = @{ Profile = "Boot"; PosAddress = "127.0.0.1:1" }; Pattern = "does not accept -PosAddress" },
         @{ Values = @{ Profile = "LoadContent"; DepotEntry = "SampleConcept"; MetroWorktree = "C:\x" }; Pattern = "does not accept -MetroWorktree" },
-        @{ Values = @{ Profile = "Dining"; BeginRnLaunchProof = $true; DepotEntry = "SampleConcept" }; Pattern = "Cannot combine -BeginRnLaunchProof" },
-        @{ Values = @{ Profile = "Dining"; DepotEntry = "SampleConcept"; BuildX86Apks = $true }; Pattern = "already defines -BuildX86Apks" },
-        @{ Values = @{ Profile = "Dining"; DepotEntry = "SampleConcept"; PushDevSettings = $true }; Pattern = "already defines -PushDevSettings" },
-        @{ Values = @{ Profile = "Dining"; DepotEntry = "SampleConcept"; InstallX86Apks = $true }; Pattern = "already defines -InstallX86Apks" },
-        @{ Values = @{ Profile = "Demo"; DepotEntry = "SampleConcept"; DemoMode = $true }; Pattern = "already defines -DemoMode" },
-        @{ Values = @{ Profile = "RestartZapp"; RestartZapp = $true }; Pattern = "already defines -RestartZapp" },
+        @{ Values = @{ Profile = "Setup"; BeginRnLaunchProof = $true; DepotEntry = "SampleConcept" }; Pattern = "Cannot combine -BeginRnLaunchProof" },
+        @{ Values = @{ Profile = "Setup"; DepotEntry = "SampleConcept"; BuildX86Apks = $true }; Pattern = "already defines -BuildX86Apks" },
+        @{ Values = @{ Profile = "Setup"; DepotEntry = "SampleConcept"; PushDevSettings = $true }; Pattern = "already defines -PushDevSettings" },
+        @{ Values = @{ Profile = "Setup"; DepotEntry = "SampleConcept"; InstallX86Apks = $true }; Pattern = "already defines -InstallX86Apks" },
+        @{ Values = @{ Profile = "Setup"; DepotEntry = "SampleConcept"; DemoMode = $true }; Pattern = "already defines -DemoMode" },
+        @{ Values = @{ Profile = "StartZapp"; RestartZapp = $true }; Pattern = "already defines -RestartZapp" },
         @{ Values = @{ Profile = "BeginRnLaunchProof"; AppiumCmd = "appium" }; Pattern = "does not accept -AppiumCmd" },
         @{ Values = @{ Profile = "CompleteRnLaunchProof"; RnLaunchProofToken = "abc"; RnLaunchZtesterReceipt = "{}"; PosAddress = "127.0.0.1:1" }; Pattern = "does not accept -PosAddress" },
         @{ Values = @{ Profile = "CompleteRnLaunchProof"; RnLaunchProofToken = "abc"; RnLaunchZtesterReceipt = "{}"; AppiumCmd = "appium" }; Pattern = "does not accept -AppiumCmd" },
@@ -349,7 +390,7 @@ Add-EmulatorTest "conflicting legacy and profile mixes fail with migration guida
         @{ Values = @{ DepotEntry = "SampleConcept"; PushDevSettings = $true }; Pattern = "Ambiguous or incomplete" },
         @{ Values = @{ BuildX86Apks = $true; InstallX86Apks = $true }; Pattern = "Ambiguous or incomplete" },
         @{ Values = @{ InstallX86Apks = $true; RestartZapp = $true }; Pattern = "Finish Install first" },
-        @{ Values = @{ DepotEntry = "SampleConcept"; PushDevSettings = $true; BuildX86Apks = $true; InstallX86Apks = $true; RestartZapp = $true }; Pattern = "Finish Dining or Demo first" }
+        @{ Values = @{ DepotEntry = "SampleConcept"; PushDevSettings = $true; BuildX86Apks = $true; InstallX86Apks = $true; RestartZapp = $true }; Pattern = "Finish Setup first" }
     )
     foreach ($case in $cases) {
         Assert-Throws {
@@ -359,36 +400,39 @@ Add-EmulatorTest "conflicting legacy and profile mixes fail with migration guida
             Resolve-ZioskWorkflowPlan -Request (New-PlanRequest $case.Values)
         }
         catch {
-            Assert-Match $_.Exception.Message "-Profile Dining" "migration names Dining"
+            Assert-Match $_.Exception.Message "-Profile Setup" "migration names Setup"
         }
     }
 }
 
 Add-EmulatorTest "legacy exact maps compile through the same plan" {
     $none = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{})
-    Assert-Equal "Bootstrap" $none.Profile "empty is Bootstrap"
+    Assert-Equal "Boot" $none.Profile "empty is Boot"
     $build = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ BuildX86Apks = $true })
     Assert-Equal "Build" $build.Profile "legacy build"
     $install = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ InstallX86Apks = $true })
     Assert-Equal "Install" $install.Profile "legacy install"
     $restart = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ RestartZapp = $true })
-    Assert-Equal "RestartZapp" $restart.Profile "legacy RestartZapp alone"
-    Assert-Equal "zapp_restarted" $restart.TerminalState "legacy restart terminal"
-    $dining = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-            DepotEntry       = "SampleConcept"
-            PushDevSettings  = $true
-            BuildX86Apks     = $true
-            InstallX86Apks   = $true
+    Assert-Equal "StartZapp" $restart.Profile "legacy RestartZapp alone maps to StartZapp"
+    Assert-Equal "zapp_started" $restart.TerminalState "legacy restart terminal"
+    $setup = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
+            DepotEntry      = "SampleConcept"
+            PushDevSettings = $true
+            BuildX86Apks    = $true
+            InstallX86Apks  = $true
         })
-    Assert-Equal "Dining" $dining.Profile "legacy dining set"
+    Assert-Equal "Setup" $setup.Profile "legacy dining switch set maps to Setup"
+    Assert-False $setup.Effective.PushDevSettings "mapped Setup does not write settings"
+    Assert-False $setup.Effective.DemoMode "mapped Setup is not DemoMode"
     $demo = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-            DepotEntry       = "SampleConcept"
-            PushDevSettings  = $true
-            BuildX86Apks     = $true
-            InstallX86Apks   = $true
-            DemoMode         = $true
+            DepotEntry      = "SampleConcept"
+            PushDevSettings = $true
+            BuildX86Apks    = $true
+            InstallX86Apks  = $true
+            DemoMode        = $true
         })
-    Assert-Equal "Demo" $demo.Profile "legacy demo set"
+    Assert-Equal "Setup" $demo.Profile "legacy Demo switch set maps to Setup"
+    Assert-Match ($demo.Notes -join " ") "DemoMode" "legacy Demo notes that DemoMode is a settings override"
 }
 
 Add-EmulatorTest "plan JSON is deterministic and PlanOnly never mutates" {
@@ -407,20 +451,20 @@ Add-EmulatorTest "plan JSON is deterministic and PlanOnly never mutates" {
 Add-EmulatorTest "PlanOnly main emits a plan and calls no mutation functions" {
     Reset-WorkflowParams
     Install-WorkflowSpies
-    $script:Profile = "Dining"
+    $script:Profile = "Setup"
     $script:DepotEntry = "SampleConcept"
     $script:PlanOnly = $true
-    $Profile = "Dining"
+    $Profile = "Setup"
     $DepotEntry = "SampleConcept"
     $PlanOnly = $true
     Invoke-StartZioskTestEnvMain
     Assert-True ($null -ne $script:LastWorkflowPlan) "plan stored"
-    Assert-Equal "Dining" $script:LastWorkflowPlan.Profile "plan profile"
+    Assert-Equal "Setup" $script:LastWorkflowPlan.Profile "plan profile"
     Assert-Equal "PlanOnly" $script:LastWorkflowPlan.Mode "plan mode"
     foreach ($name in @(
-            "Start-AvdIfNeeded", "Ensure-Appium", "Invoke-X86ApkScript",
+            "Invoke-EmulatorBoot", "Start-AvdIfNeeded", "Ensure-Appium", "Invoke-X86ApkScript",
             "Push-DepotEntryIfRequested", "Push-DevSettingsIfRequested",
-            "Grant-RnzappStoragePermissions", "Restart-ZappIfRequested",
+            "Grant-RnzappStoragePermissions", "Invoke-StartZapp",
             "Assert-ToolsPresent", "Acquire-AvdExecutionLock"
         )) {
         Assert-False ($script:SpyCalls -contains $name) "PlanOnly must not call $name"
@@ -441,7 +485,7 @@ Add-EmulatorTest "Build apply calls only the host build step" {
     Assert-False ($verify -match "Assert-") "build verification is facts, not function names"
     Assert-Match $verify "host_only" "build verification names host_only"
     foreach ($name in @(
-            "Start-AvdIfNeeded", "Ensure-Appium", "Push-DepotEntryIfRequested",
+            "Start-AvdIfNeeded", "Invoke-EmulatorBoot", "Ensure-Appium", "Push-DepotEntryIfRequested",
             "Push-DevSettingsIfRequested", "Acquire-AvdExecutionLock", "Assert-ToolsPresent"
         )) {
         Assert-False ($script:SpyCalls -contains $name) "Build must not call $name"
@@ -461,7 +505,7 @@ Add-EmulatorTest "Install apply skips content settings and Appium" {
     Assert-Equal "artifacts_installed_restart_required" $script:LastWorkflowResult.TerminalState "install result"
     foreach ($name in @(
             "Push-DepotEntryIfRequested", "Push-DevSettingsIfRequested",
-            "Ensure-Appium", "Grant-RnzappStoragePermissions", "Restart-ZappIfRequested"
+            "Ensure-Appium", "Grant-RnzappStoragePermissions", "Invoke-StartZapp"
         )) {
         Assert-False ($script:SpyCalls -contains $name) "Install must not call $name"
     }
@@ -483,42 +527,61 @@ Add-EmulatorTest "VerifyEnvironment apply stays read-only" {
     foreach ($name in @(
             "Grant-RnzappStoragePermissions", "Ensure-Appium", "Ensure-Metro",
             "Push-DevSettingsIfRequested", "Push-DepotEntryIfRequested",
-            "Start-AvdIfNeeded", "Invoke-X86ApkScript", "Restart-ZappIfRequested"
+            "Start-AvdIfNeeded", "Invoke-EmulatorBoot", "Invoke-X86ApkScript", "Invoke-StartZapp"
         )) {
         Assert-False ($script:SpyCalls -contains $name) "VerifyEnvironment must not call $name"
     }
 }
 
-Add-EmulatorTest "Dining success emits structured terminal state and does not auto-restart" {
+Add-EmulatorTest "Setup apply calls Boot APK content and StartZapp and skips Appium settings" {
     Reset-WorkflowParams
     Install-WorkflowSpies
-    $script:Profile = "Dining"
+    $script:Profile = "Setup"
     $script:DepotEntry = "SampleConcept"
-    $Profile = "Dining"
+    $Profile = "Setup"
     $DepotEntry = "SampleConcept"
     Invoke-StartZioskTestEnvMain
-    Assert-Equal "dining_configured_restart_required" $script:LastWorkflowResult.TerminalState "dining result"
+    Assert-Equal "ready" $script:LastWorkflowResult.TerminalState "setup ready when zapp was stopped"
     $verify = @($script:LastWorkflowResult.Verification) -join "; "
-    Assert-False ($verify -match "Assert-") "dining verification is facts, not function names"
-    Assert-Match $verify "permissions" "dining verification names permissions"
-    Assert-Match $verify "settings" "dining verification names settings"
-    Assert-Match $verify "restart_still_required" "dining still requires restart"
-    Assert-True ($script:SpyCalls -contains "Push-DepotEntryIfRequested") "dining content"
-    Assert-True ($script:SpyCalls -contains "Assert-RnzappLegacyStorageAllowed") "dining verify checks LEGACY_STORAGE"
-    Assert-False ($script:SpyCalls -contains "Grant-RnzappStoragePermissions") "dining verify never grants"
-    Assert-False ($script:SpyCalls -contains "Restart-ZappIfRequested") "no auto restart"
+    Assert-False ($verify -match "Assert-") "setup verification is facts, not function names"
+    Assert-True ($script:SpyCalls -contains "Invoke-EmulatorBoot") "setup boot"
+    Assert-True ($script:SpyCalls -contains "Invoke-X86ApkScript") "setup apk"
+    Assert-True ($script:SpyCalls -contains "Push-DepotEntryIfRequested") "setup content"
+    Assert-True ($script:SpyCalls -contains "Ensure-ContentBindMount") "setup bind"
+    Assert-True ($script:SpyCalls -contains "Invoke-StartZapp") "setup start"
+    Assert-True ($script:SpyCalls -contains "Assert-SetupReadOnly") "setup verify"
+    foreach ($name in @(
+            "Ensure-Appium", "Push-DevSettingsIfRequested", "Grant-RnzappStoragePermissions"
+        )) {
+        Assert-False ($script:SpyCalls -contains $name) "Setup must not call $name"
+    }
     Assert-False ([string]$script:LastWorkflowResult.ReadyMeaning -match "Test env ready") "no generic ready"
+}
+
+Add-EmulatorTest "Setup ends restart_required when zapp is already running" {
+    Reset-WorkflowParams
+    Install-WorkflowSpies
+    $script:FakeZappAlreadyRunning = $true
+    $script:Profile = "Setup"
+    $script:DepotEntry = "SampleConcept"
+    $Profile = "Setup"
+    $DepotEntry = "SampleConcept"
+    Invoke-StartZioskTestEnvMain
+    Assert-Equal "restart_required" $script:LastWorkflowResult.TerminalState "setup defers to StartZapp"
+    $verify = @($script:LastWorkflowResult.Verification) -join "; "
+    Assert-Match $verify "restart_still_required" "setup verify names restart"
+    Assert-True ($script:SpyCalls -contains "Invoke-StartZapp") "start still invoked"
+    Assert-False ($script:SpyCalls -contains "Restart-ZappIfRequested") "Setup spy path does not force-stop"
 }
 
 Add-EmulatorTest "read-only verify helpers do not grant or start services" {
     $envSrc = $script:EnvVerifySrc
-    $diningSrc = $script:DiningReadySrc
-    $settingsSrc = $script:DiningSettingsSrc
-    $pkgSrc = $script:DiningPackagesSrc
-    $bootSrc = $script:BootstrapVerifySrc
+    $setupSrc = $script:SetupVerifySrc
+    $bootSrc = $script:BootVerifySrc
+    $pkgSrc = $script:PackageSrc
+    $usableSrc = $script:UsableSrc
     $invSrc = $script:BootstrapInvariantSrc
-    $legacySrc = $script:LegacyStorageSrc
-    foreach ($src in @($envSrc, $diningSrc, $settingsSrc, $pkgSrc, $bootSrc, $invSrc, $legacySrc)) {
+    foreach ($src in @($envSrc, $setupSrc, $bootSrc, $pkgSrc, $usableSrc, $invSrc)) {
         Assert-False ($src -match '(?i)(?<!no )pm grant') "read-only helper must not grant"
         Assert-False ($src -match "appops set") "read-only helper must not set appops"
         Assert-False ($src -match "Ensure-Appium") "read-only helper must not start Appium"
@@ -526,17 +589,21 @@ Add-EmulatorTest "read-only verify helpers do not grant or start services" {
         Assert-False ($src -match '(?i)setenforce\s+0') "read-only helper must not setenforce"
         Assert-False ($src -match "mount --bind") "read-only helper must not mount"
     }
-    Assert-False ($diningSrc -match "Grant-RnzappStoragePermissions") "dining verify no longer grants"
-    Assert-False ($diningSrc -match "BuildX86Apks") "dining verify is not triggered by Build"
-    Assert-True ($diningSrc -match "not RN behavioral proof") "dining still says setup is not RN proof"
-    Assert-True ($diningSrc -match "Assert-RnzappLegacyStorageAllowed") "dining ready checks LEGACY_STORAGE"
-    Assert-True ($settingsSrc -match "Get-DeveloperSettingExactValueFromXml") "dining settings use exact XML"
-    Assert-False ($settingsSrc -match '<Name>Global\.DemoMode</Name>\\s\*<Value>') "dining settings do not use loose DemoMode regex"
+    Assert-True ($setupSrc -match "Assert-DiningPackagesPresentReadOnly") "setup verify checks packages"
+    Assert-True ($setupSrc -match "StartZapp") "setup verify defers ZActivity to StartZapp"
     Assert-True ($envSrc -match "Assert-BootstrapInvariantsReadOnly") "verify reuses the deep bootstrap verifier"
-    Assert-True ($bootSrc -match "Assert-BootstrapInvariantsReadOnly") "bootstrap verify reuses the deep verifier"
+    Assert-True ($bootSrc -match "Assert-EmulatorUsableReadOnly") "boot verify uses usable-emulator checks"
     Assert-True ($invSrc -match "Test-UiAutomator2DriverAvailable") "bootstrap invariants include UiAutomator2"
     Assert-True ($invSrc -match "nohup") "bootstrap invariants include nohup"
     Assert-True ($invSrc -match "getenforce") "bootstrap invariants include SELinux"
+}
+
+Add-EmulatorTest "Invoke-X86ApkScript uses EnsureApks instead of existence-only SkipBuild" {
+    $src = $script:ApkScriptSrc
+    Assert-True ($src -match "EnsureApks") "apk helper passes EnsureApks"
+    Assert-True ($src -match "Setup") "apk helper treats Setup as ensure"
+    Assert-False ($src -match 'SkipBuild\s*=\s*\$true') "apk helper must not set SkipBuild true"
+    Assert-False ($src -match "zApp-x86-debug\.apk") "apk helper must not existence-check encoded zapp"
 }
 
 Add-EmulatorTest "main keeps proof-only before any Start-AvdIfNeeded mention" {
@@ -551,10 +618,11 @@ Add-EmulatorTest "main keeps proof-only before any Start-AvdIfNeeded mention" {
     Assert-False ($mainSrc -match "Test env ready") "main no longer prints generic ready"
 }
 
-Add-EmulatorTest "docs and manifests agree on profiles and 0.3.0" {
+Add-EmulatorTest "docs and manifests agree on profiles and 0.4.0" {
     $manifest = Get-Content -LiteralPath $script:PluginManifest -Raw -Encoding UTF8 | ConvertFrom-Json
-    Assert-Equal "0.3.0" $manifest.version "plugin version"
+    Assert-Equal "0.4.0" $manifest.version "plugin version"
     Assert-Match $manifest.description "Named-profile" "plugin description"
+    Assert-Match $manifest.description "Setup" "plugin description names Setup"
     Assert-False ($manifest.description -match "(?i)(?<!not )one-command") "plugin description must not claim one-command"
     $skill = Get-DocText $script:SkillPath
     $load = Get-DocText $script:LoadSkillPath
@@ -567,26 +635,34 @@ Add-EmulatorTest "docs and manifests agree on profiles and 0.3.0" {
     }
     foreach ($text in @($skill, $readme, $root)) {
         Assert-True ($text -match "DepotEntry <entry>") "docs use content-agnostic DepotEntry"
+        Assert-True ($text -match "-Profile Setup") "docs name Setup"
+        Assert-True ($text -match "-Profile StartZapp") "docs name StartZapp"
+        Assert-False ($text -match "-Profile Dining") "docs must not prefer Dining"
+        Assert-False ($text -match "-Profile Demo") "docs must not prefer Demo"
+        Assert-False ($text -match "-Profile Bootstrap") "docs must not prefer Bootstrap"
+        Assert-False ($text -match "-Profile RestartZapp") "docs must not prefer RestartZapp"
     }
-    Assert-True ($skill -match "dining_configured_restart_required") "skill names dining terminal"
+    Assert-True ($skill -match "ready") "skill names ready"
+    Assert-True ($skill -match "restart_required") "skill names restart_required"
     Assert-True ($skill -match "No profile emits") "skill marks unreachable terminals"
-    Assert-False ($skill -match "Host APK build or reuse") "skill does not claim build reuse"
+    Assert-True ($skill -match "apk_build_or_reuse") "skill names ensure/reuse effect"
     Assert-True ($skill -match "MutatesHostProcesses") "skill documents host-process field"
     Assert-True ($readme -match "MutatesHostProcesses") "readme documents host-process field"
-    Assert-False ($skill -match "apk_build_or_reuse") "skill does not name reuse effect"
     Assert-True ($skill -match "static/fake-tested") "skill states test honesty"
     Assert-True ($readme -match "static/fake-tested") "readme states test honesty"
     Assert-True ($skill -match "Cold boot") "skill documents cold boot"
     Assert-True ($skill -match "BeginRnLaunchProof" -and $skill -match "CompleteRnLaunchProof") "skill proof sequence"
     Assert-True ($skill -match "Test-ZioskEmulatorInstall.ps1") "skill health check"
-    Assert-True ($load -match "-Profile LoadContent -DepotEntry <entry>") "load skill uses LoadContent command"
-    Assert-False ($load -match "-Profile Dining -DepotEntry <entry>") "load skill preferred command is not Dining"
+    Assert-True ($load -match "-Profile Setup -DepotEntry <entry>") "load skill names Setup as primary"
+    Assert-True ($load -match "-Profile LoadContent -DepotEntry <entry>") "load skill still documents LoadContent"
+    Assert-False ($load -match "-Profile Dining") "load skill preferred command is not Dining"
     Assert-False ($skill -match "-DepotEntry Cheddars") "skill primary command is not restaurant-specific"
     Assert-False ($load -match "-DepotEntry Cheddars") "load skill command is not restaurant-specific"
     Assert-True ($market -notmatch "one-command environment setup") "marketplace description updated"
     Assert-True ($readme -match "Run-ZioskEmulatorTests.ps1") "readme documents the unified runner"
     Assert-False ($readme -match "WorkflowProfiles\.Tests\.ps1") "readme does not treat the registration file as a command"
     Assert-False ($skill -match "WorkflowProfiles\.Tests\.ps1") "skill does not treat the registration file as a command"
+    Assert-True ($readme -match "0\.4\.0") "readme names 0.4.0"
 }
 
 Add-EmulatorTest "LoadContent plan excludes APKs settings grants Appium and dining_ready" {
@@ -602,51 +678,47 @@ Add-EmulatorTest "LoadContent plan excludes APKs settings grants Appium and dini
     Assert-True $plan.RestartRequired "content load still needs app restart"
     Assert-True $plan.RequiresDepotEntry "requires depot"
     Assert-True $plan.MutatesDevice "content mutates device"
-    Assert-True $plan.MutatesHostProcesses "Start-AvdIfNeeded may launch emulator.exe"
+    Assert-True $plan.MutatesHostProcesses "Boot may launch emulator.exe"
     Assert-False $plan.MutatesBuild "no build"
     Assert-True $plan.RequiresHostAdbTools "load needs adb"
     Assert-True $plan.RequiresHostEmulatorTools "load may boot AVD"
-    Assert-True ($plan.ApplySteps -contains "Start-AvdIfNeeded") "boot or reuse AVD"
-    Assert-True ($plan.ApplySteps -contains "Ensure-NohupAndSelinux") "root/nohup"
+    Assert-True ($plan.ApplySteps -contains "Invoke-EmulatorBoot") "boot or reuse AVD"
     Assert-True ($plan.ApplySteps -contains "Push-DepotEntryIfRequested") "transactional content"
     Assert-True ($plan.ApplySteps -contains "Ensure-ContentBindMount") "root bind"
     Assert-Equal "Assert-TripleContentRoot" ($plan.VerifySteps -join ",") "content verify"
     foreach ($forbidden in @(
             "Invoke-X86ApkScript", "Push-DevSettingsIfRequested", "Grant-RnzappStoragePermissions",
-            "Ensure-Appium", "Ensure-Metro", "Ensure-A11yProp", "Restart-ZappIfRequested",
-            "Assert-DiningReady"
+            "Ensure-Appium", "Ensure-Metro", "Ensure-A11yProp", "Invoke-StartZapp",
+            "Restart-ZappIfRequested"
         )) {
         Assert-False (Test-ZioskWorkflowPlanHasStep -Plan $plan -StepName $forbidden) "LoadContent must not include $forbidden"
     }
     Assert-False $plan.Effective.BuildX86Apks "no build flag"
     Assert-False $plan.Effective.InstallX86Apks "no install flag"
-    Assert-False $plan.Effective.PushDevSettings "no dining settings"
+    Assert-False $plan.Effective.PushDevSettings "no settings merge"
     Assert-False ($plan.TerminalState -eq "dining_ready") "terminal is not dining_ready"
-    Assert-Match $plan.ReadyMeaning "Not dining_ready" "explicitly not dining ready"
+    Assert-Match $plan.ReadyMeaning "StartZapp" "content meaning names StartZapp"
 }
 
-Add-EmulatorTest "RestartZapp plan is isolated to gated restart and ZActivity verify" {
-    $plan = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "RestartZapp" })
-    Assert-Equal "RestartZapp" $plan.Profile "profile"
-    Assert-Equal "zapp_restarted" $plan.TerminalState "terminal"
-    Assert-True $plan.Effective.RestartZapp "effective restart"
-    Assert-True $plan.MutatesDevice "restart mutates"
+Add-EmulatorTest "StartZapp plan is isolated to gated start and ZActivity verify" {
+    $plan = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "StartZapp" })
+    Assert-Equal "StartZapp" $plan.Profile "profile"
+    Assert-Equal "zapp_started" $plan.TerminalState "terminal"
+    Assert-True $plan.Effective.RestartZapp "effective restart approval"
+    Assert-True $plan.MutatesDevice "start mutates"
     Assert-False $plan.MutatesBuild "no build"
-    Assert-False $plan.MutatesHostProcesses "restart does not launch emulator.exe/Appium/Metro"
-    Assert-True $plan.RequiresHostAdbTools "restart needs adb"
-    Assert-False $plan.RequiresHostEmulatorTools "restart does not need emulator.exe"
+    Assert-False $plan.MutatesHostProcesses "start does not launch emulator.exe/Appium/Metro"
+    Assert-True $plan.RequiresHostAdbTools "start needs adb"
+    Assert-False $plan.RequiresHostEmulatorTools "start does not need emulator.exe"
     Assert-False $plan.RequiresDepotEntry "no content"
-    Assert-Equal "Assert-RunningAvdForRestart,Restart-ZappIfRequested" ($plan.ApplySteps -join ",") "restart apply"
-    Assert-Equal "Assert-ZActivityForegroundReadOnly" ($plan.VerifySteps -join ",") "restart verify"
     foreach ($forbidden in @(
-            "Start-AvdIfNeeded", "Push-DepotEntryIfRequested", "Invoke-X86ApkScript",
+            "Start-AvdIfNeeded", "Invoke-EmulatorBoot", "Push-DepotEntryIfRequested", "Invoke-X86ApkScript",
             "Push-DevSettingsIfRequested", "Grant-RnzappStoragePermissions",
             "Ensure-Appium", "Ensure-Metro", "Ensure-ContentBindMount"
         )) {
-        Assert-False (Test-ZioskWorkflowPlanHasStep -Plan $plan -StepName $forbidden) "RestartZapp must not include $forbidden"
+        Assert-False (Test-ZioskWorkflowPlanHasStep -Plan $plan -StepName $forbidden) "StartZapp must not include $forbidden"
     }
-    Assert-False ($plan.TerminalState -eq "dining_ready") "restart terminal is not dining_ready"
-    Assert-Match $plan.ReadyMeaning "Not dining_ready" "restart meaning is not dining ready"
+    Assert-False ($plan.TerminalState -eq "dining_ready") "start terminal is not dining_ready"
 }
 
 Add-EmulatorTest "LoadContent apply skips APKs settings grants and Appium" {
@@ -658,40 +730,39 @@ Add-EmulatorTest "LoadContent apply skips APKs settings grants and Appium" {
     $DepotEntry = "SampleConcept"
     Invoke-StartZioskTestEnvMain
     Assert-Equal "content_loaded_restart_required" $script:LastWorkflowResult.TerminalState "load result"
-    Assert-True ($script:SpyCalls -contains "Start-AvdIfNeeded") "load boots or reuses"
+    Assert-True ($script:SpyCalls -contains "Invoke-EmulatorBoot") "load boots or reuses"
     Assert-True ($script:SpyCalls -contains "Assert-ToolsPresent:adb") "load needs adb"
     Assert-True ($script:SpyCalls -contains "Assert-ToolsPresent:emulator") "load may boot AVD"
-    Assert-True ($script:SpyCalls -contains "Ensure-NohupAndSelinux") "load nohup"
     Assert-True ($script:SpyCalls -contains "Push-DepotEntryIfRequested") "load content"
     Assert-True ($script:SpyCalls -contains "Ensure-ContentBindMount") "load bind"
     Assert-True ($script:SpyCalls -contains "Assert-TripleContentRoot") "load verify bind"
     foreach ($name in @(
             "Invoke-X86ApkScript", "Push-DevSettingsIfRequested", "Grant-RnzappStoragePermissions",
-            "Ensure-Appium", "Ensure-Metro", "Restart-ZappIfRequested"
+            "Ensure-Appium", "Ensure-Metro", "Invoke-StartZapp"
         )) {
         Assert-False ($script:SpyCalls -contains $name) "LoadContent must not call $name"
     }
 }
 
-Add-EmulatorTest "RestartZapp apply is isolated and maps effective restart" {
+Add-EmulatorTest "StartZapp apply is isolated and maps effective restart approval" {
     Reset-WorkflowParams
     Install-WorkflowSpies
-    $script:Profile = "RestartZapp"
-    $Profile = "RestartZapp"
+    $script:Profile = "StartZapp"
+    $Profile = "StartZapp"
     Invoke-StartZioskTestEnvMain
-    Assert-Equal "zapp_restarted" $script:LastWorkflowResult.TerminalState "restart result"
+    Assert-Equal "zapp_started" $script:LastWorkflowResult.TerminalState "start result"
     Assert-True $script:RestartZapp "effective restart applied to script state"
-    Assert-True ($script:SpyCalls -contains "Assert-RunningAvdForRestart") "already-running AVD"
-    Assert-True ($script:SpyCalls -contains "Restart-ZappIfRequested") "gated restart"
+    Assert-True ($script:SpyCalls -contains "Assert-RunningAvdForStartZapp") "already-running AVD"
+    Assert-True ($script:SpyCalls -contains "Invoke-StartZapp") "gated start"
     Assert-True ($script:SpyCalls -contains "Assert-ZActivityForegroundReadOnly") "ZActivity verify"
-    Assert-True ($script:SpyCalls -contains "Assert-ToolsPresent:adb") "restart needs adb"
-    Assert-False ($script:SpyCalls -contains "Assert-ToolsPresent:emulator") "restart does not need emulator.exe"
+    Assert-True ($script:SpyCalls -contains "Assert-ToolsPresent:adb") "start needs adb"
+    Assert-False ($script:SpyCalls -contains "Assert-ToolsPresent:emulator") "start does not need emulator.exe"
     foreach ($name in @(
-            "Start-AvdIfNeeded", "Push-DepotEntryIfRequested", "Invoke-X86ApkScript",
+            "Start-AvdIfNeeded", "Invoke-EmulatorBoot", "Push-DepotEntryIfRequested", "Invoke-X86ApkScript",
             "Push-DevSettingsIfRequested", "Grant-RnzappStoragePermissions",
             "Ensure-Appium", "Ensure-ContentBindMount"
         )) {
-        Assert-False ($script:SpyCalls -contains $name) "RestartZapp must not call $name"
+        Assert-False ($script:SpyCalls -contains $name) "StartZapp must not call $name"
     }
 }
 
@@ -775,8 +846,16 @@ emulator-5554          device product:sdk_gphone_x86 model:Android_SDK_built_for
         if ($joined -match "getprop ro.product.model") {
             return [pscustomobject]@{ ExitCode = 0; Output = "sdk_gphone_x86`n" }
         }
-        if ($joined -match "stat -L -c %i /data/ziosk") {
-            return [pscustomobject]@{ ExitCode = 0; Output = [string]$script:FakeStat }
+        if ($joined -match "stat -L -c %i ") {
+            $parts = @($script:FakeStat -split "`r?`n" | Where-Object { $_ })
+            $inode = "111"
+            if ($parts.Count -ge 1) { $inode = $parts[0] }
+            if ($joined -match "/data/media/0/ziosk" -and $parts.Count -ge 2) { $inode = $parts[1] }
+            elseif ($joined -match "/sdcard/ziosk" -and $parts.Count -ge 3) { $inode = $parts[2] }
+            return [pscustomobject]@{ ExitCode = 0; Output = "$inode`n" }
+        }
+        if ($joined -match "stat -L -c %d ") {
+            return [pscustomobject]@{ ExitCode = 0; Output = "111`n" }
         }
         if ($joined -match "find -L /data/ziosk/content" -or $joined -match "SPOT:") {
             return [pscustomobject]@{ ExitCode = 0; Output = [string]$script:FakeProbe }
@@ -835,64 +914,17 @@ Add-EmulatorTest "VerifyEnvironment baseline succeeds with empty packages and fa
     Assert-Throws { Assert-ZioskEnvironmentReadOnly } -Pattern "UiAutomator2" -Message "missing UiAutomator2 fails"
 }
 
-Add-EmulatorTest "Bootstrap full verification reuses the same invariants" {
+Add-EmulatorTest "Boot full verification reuses usable-emulator invariants" {
     . $script:StartScript
     Reset-WorkflowParams
     Set-WorkflowVerifyDoubles
-    Assert-BootstrapReadOnly
-    foreach ($key in @("identity", "boot_completed", "root", "nohup", "selinux", "bind_unified", "a11y", "appium", "uiautomator2")) {
-        Assert-True ($script:LastBootstrapVerifyFacts.Keys -contains $key) "bootstrap fact $key"
+    Assert-BootReadOnly
+    foreach ($key in @("identity", "boot_completed", "root", "nohup", "selinux", "bind_unified")) {
+        Assert-True ($script:LastBootstrapVerifyFacts.Keys -contains $key) "boot fact $key"
     }
-    Assert-Equal "1" $script:LastBootstrapVerifyFacts["a11y"] "a11y"
     Assert-Equal "Permissive" $script:LastBootstrapVerifyFacts["selinux"] "selinux"
     Set-WorkflowVerifyDoubles -Boot "0"
-    Assert-Throws { Assert-BootstrapReadOnly } -Pattern "sys.boot_completed=1" -Message "bootstrap fails unbooted AVD"
-}
-
-Add-EmulatorTest "Dining settings use exact XML values and LEGACY_STORAGE is required" {
-    . $script:StartScript
-    Reset-WorkflowParams
-    $diningXml = @"
-<SettingPackage><Settings>
-<Setting><Name>global.RN.orderentry.enabled</Name><Value>true</Value></Setting>
-<Setting><Name>Global.DemoMode</Name><Value>false</Value></Setting>
-</Settings></SettingPackage>
-"@
-    $demoXml = $diningXml.Replace("<Value>false</Value>", "<Value>true</Value>")
-    $looseNameOnly = "global.RN.orderentry.enabled Global.DemoMode true"
-    Set-WorkflowVerifyDoubles -DevSettings $diningXml -RnzappDump @"
-Packages:
-  Package [com.ttm.rnzapp]
-    android.permission.READ_EXTERNAL_STORAGE: granted=true
-    android.permission.WRITE_EXTERNAL_STORAGE: granted=true
-"@
-    $script:ActiveWorkflowPlan = [pscustomobject]@{
-        Profile   = "Dining"
-        Effective = [pscustomobject]@{ DemoMode = $false }
-    }
-    Assert-DiningSettingsReadOnly
-    Assert-RnzappStorageGranted
-    Assert-RnzappLegacyStorageAllowed
-
-    $script:ActiveWorkflowPlan = [pscustomobject]@{
-        Profile   = "Demo"
-        Effective = [pscustomobject]@{ DemoMode = $true }
-    }
-    Set-WorkflowVerifyDoubles -DevSettings $demoXml
-    Assert-DiningSettingsReadOnly
-
-    $script:ActiveWorkflowPlan = [pscustomobject]@{
-        Profile   = "Dining"
-        Effective = [pscustomobject]@{ DemoMode = $false }
-    }
-    Set-WorkflowVerifyDoubles -DevSettings $demoXml
-    Assert-Throws { Assert-DiningSettingsReadOnly } -Pattern "Global.DemoMode must be false" -Message "Dining rejects DemoMode true"
-
-    Set-WorkflowVerifyDoubles -DevSettings $looseNameOnly
-    Assert-Throws { Assert-DiningSettingsReadOnly } -Pattern "malformed" -Message "loose name text is not exact XML"
-
-    Set-WorkflowVerifyDoubles -DevSettings $diningXml -Appops "LEGACY_STORAGE: deny"
-    Assert-Throws { Assert-RnzappLegacyStorageAllowed } -Pattern "LEGACY_STORAGE" -Message "LEGACY_STORAGE deny fails"
+    Assert-Throws { Assert-BootReadOnly } -Pattern "sys.boot_completed=1" -Message "boot fails unbooted AVD"
 }
 
 Add-EmulatorTest "preferred profiles never emit unreachable dining_ready or artifacts_installed" {
@@ -902,13 +934,12 @@ Add-EmulatorTest "preferred profiles never emit unreachable dining_ready or arti
         } -Pattern "Unknown terminal state" -Message "dead terminal $dead"
     }
     $plans = @(
-        (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Bootstrap" })),
+        (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Setup"; DepotEntry = "SampleConcept" })),
+        (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Boot" })),
         (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "LoadContent"; DepotEntry = "SampleConcept" })),
-        (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Dining"; DepotEntry = "SampleConcept" })),
-        (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Demo"; DepotEntry = "SampleConcept" })),
         (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Build" })),
         (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "Install" })),
-        (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "RestartZapp" })),
+        (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "StartZapp" })),
         (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "VerifyEnvironment" })),
         (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{ Profile = "BeginRnLaunchProof" })),
         (Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
@@ -925,10 +956,9 @@ Add-EmulatorTest "preferred profiles never emit unreachable dining_ready or arti
 
 Add-EmulatorTest "host tool requirements match boot versus adb-only profiles" {
     $boot = @(
-        @{ Profile = "Bootstrap" },
+        @{ Profile = "Setup"; DepotEntry = "SampleConcept" },
+        @{ Profile = "Boot" },
         @{ Profile = "LoadContent"; DepotEntry = "SampleConcept" },
-        @{ Profile = "Dining"; DepotEntry = "SampleConcept" },
-        @{ Profile = "Demo"; DepotEntry = "SampleConcept" },
         @{ Profile = "Install" }
     )
     foreach ($values in $boot) {
@@ -937,7 +967,7 @@ Add-EmulatorTest "host tool requirements match boot versus adb-only profiles" {
         Assert-True $plan.RequiresHostEmulatorTools "$($plan.Profile) may launch emulator.exe"
     }
     $adbOnly = @(
-        @{ Profile = "RestartZapp" },
+        @{ Profile = "StartZapp" },
         @{ Profile = "VerifyEnvironment" },
         @{ Profile = "BeginRnLaunchProof" },
         @{ Profile = "CompleteRnLaunchProof"; RnLaunchProofToken = "abc"; RnLaunchZtesterReceipt = "{}" }
@@ -951,24 +981,6 @@ Add-EmulatorTest "host tool requirements match boot versus adb-only profiles" {
     Assert-False $build.RequiresHostAdbTools "Build needs neither adb"
     Assert-False $build.RequiresHostEmulatorTools "Build needs neither emulator.exe"
     Assert-False $build.MutatesHostProcesses "Build Gradle is MutatesBuild"
-}
-
-Add-EmulatorTest "Dining and Demo keep optional Metro PosAddress AppiumCmd" {
-    $dining = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-            Profile       = "Dining"
-            DepotEntry    = "SampleConcept"
-            MetroWorktree = "C:\ReposForAI\repos\SampleConcept"
-            PosAddress    = "127.0.0.1:7720"
-            AppiumCmd     = "appium.cmd"
-        })
-    Assert-Equal "Dining" $dining.Profile "dining extras"
-    Assert-True ($dining.Effects -contains "metro_ready") "dining metro extra"
-    $demo = Resolve-ZioskWorkflowPlan -Request (New-PlanRequest @{
-            Profile    = "Demo"
-            DepotEntry = "SampleConcept"
-            PosAddress = "10.0.0.1:1"
-        })
-    Assert-Equal "Demo" $demo.Profile "demo extras"
 }
 
 Add-EmulatorTest "verification summary uses facts not function names" {
@@ -994,4 +1006,5 @@ Add-EmulatorTest "adb-only apply does not require emulator.exe" {
     Assert-True ($script:SpyCalls -contains "Assert-ToolsPresent:adb") "begin needs adb"
     Assert-False ($script:SpyCalls -contains "Assert-ToolsPresent:emulator") "begin does not need emulator.exe"
     Assert-False ($script:SpyCalls -contains "Start-AvdIfNeeded") "begin never boots"
+    Assert-False ($script:SpyCalls -contains "Invoke-EmulatorBoot") "begin never boots via Boot"
 }

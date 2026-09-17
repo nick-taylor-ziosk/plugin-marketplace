@@ -11,6 +11,8 @@
     unchanged. The sidecar binds repository state, lockfiles, JDK, recipe,
     transform-tool identity (rnzapp), APK digest, and package/ABI identity.
     -SkipBuild reuses an artifact only when that sidecar matches current inputs.
+    -EnsureApks (Setup) reuses a matching sidecar or builds when the artifact is
+    missing or provenance is stale. It is not an existence-only skip.
 
     Does NOT force-stop, kill, or restart com.ttm.zapp / com.ttm.rnzapp.
     After -Install, a user-approved zapp restart is required so DUI re-enumerates
@@ -47,6 +49,11 @@
     provenance sidecar matches the current repository, lockfiles, JDK,
     recipe, APK digest, and package/ABI identity. Missing, malformed,
     stale, or mismatched provenance fails closed; rebuild without -SkipBuild.
+
+.PARAMETER EnsureApks
+    Setup mode. Reuse encoded x86 APKs when provenance sidecars match current
+    source, lockfiles, JDK, recipe, and tool identity; otherwise build the
+    missing or stale artifacts. Unlike -SkipBuild, a missing APK does not fail.
 #>
 [CmdletBinding()]
 param(
@@ -59,7 +66,8 @@ param(
     [switch]$Install,
     [string]$EmulatorSerial = "emulator-5554",
     [switch]$SkipNpmCi,
-    [switch]$SkipBuild
+    [switch]$SkipBuild,
+    [switch]$EnsureApks
 )
 
 $ErrorActionPreference = "Stop"
@@ -68,6 +76,8 @@ $script:SdkBuildToolsCache = @{}
 $script:BuildToolProcessRunner = $null
 $script:BuildCommandProcessRunner = $null
 $script:BuildAdbRunner = $null
+$script:BuildZappRunner = $null
+$script:BuildRnzappRunner = $null
 $script:BuildPinnedSerial = $null
 $script:BuildPinnedTransportId = $null
 $script:X86ApkBuildLocks = @()
@@ -1650,7 +1660,22 @@ function Read-ArtifactProvenanceSidecar([string]$SidecarPath) {
     return ($raw | ConvertFrom-Json)
 }
 
-function Assert-ReusableEncodedApk {
+function New-ReusableEncodedApkResult {
+    param(
+        [Parameter(Mandatory = $true)][bool]$Reusable,
+        [string]$Path,
+        [string]$Reason,
+        [string]$Message
+    )
+    return [pscustomobject]@{
+        Reusable = $Reusable
+        Path     = $Path
+        Reason   = $Reason
+        Message  = $Message
+    }
+}
+
+function Test-ReusableEncodedApk {
     param(
         [Parameter(Mandatory = $true)][string]$Label,
         [Parameter(Mandatory = $true)][string]$RepoPath,
@@ -1666,46 +1691,142 @@ function Assert-ReusableEncodedApk {
     )
     $apk = Join-Path $RepoPath ($ArtifactRelativePath -replace "/", "\")
     if (-not (Test-Path -LiteralPath $apk -PathType Leaf)) {
-        Write-Fail "$Label artifact missing at encoded path: $apk. $(Get-RebuildHint $Label)"
+        return New-ReusableEncodedApkResult -Reusable $false -Reason "missing-artifact" -Message "$Label artifact missing at encoded path: $apk. $(Get-RebuildHint $Label)"
     }
     $apk = (Resolve-Path -LiteralPath $apk).Path
     $sidecar = Get-ProvenanceSidecarPath $apk
     if (-not (Test-Path -LiteralPath $sidecar -PathType Leaf)) {
-        Write-Fail "$Label provenance sidecar missing: $sidecar. $(Get-RebuildHint $Label)"
+        return New-ReusableEncodedApkResult -Reusable $false -Reason "missing-sidecar" -Message "$Label provenance sidecar missing: $sidecar. $(Get-RebuildHint $Label)"
     }
     try {
         $stored = Read-ArtifactProvenanceSidecar $sidecar
     }
     catch {
-        Write-Fail "$Label provenance sidecar is malformed: $sidecar. $($_.Exception.Message) $(Get-RebuildHint $Label)"
+        return New-ReusableEncodedApkResult -Reusable $false -Reason "malformed-sidecar" -Message "$Label provenance sidecar is malformed: $sidecar. $($_.Exception.Message) $(Get-RebuildHint $Label)"
     }
     if ($null -eq $stored -or [int]$stored.schemaVersion -ne $ProvenanceSchemaVersion) {
-        Write-Fail "$Label provenance sidecar schema is unsupported or missing (expected $ProvenanceSchemaVersion): $sidecar. $(Get-RebuildHint $Label)"
+        return New-ReusableEncodedApkResult -Reusable $false -Reason "unsupported-schema" -Message "$Label provenance sidecar schema is unsupported or missing (expected $ProvenanceSchemaVersion): $sidecar. $(Get-RebuildHint $Label)"
     }
     if (-not $stored.repository -or [string]$stored.repository.kind -ne "git") {
         $reason = "git-binding-missing"
         if ($stored.repository.reason) {
             $reason = [string]$stored.repository.reason
         }
-        Write-Fail "$Label provenance is not git-bound ($reason): $sidecar. Reuse requires HEAD and a deterministic dirty tree. $(Get-RebuildHint $Label)"
+        return New-ReusableEncodedApkResult -Reusable $false -Reason "not-git-bound" -Message "$Label provenance is not git-bound ($reason): $sidecar. Reuse requires HEAD and a deterministic dirty tree. $(Get-RebuildHint $Label)"
     }
-    Assert-X86OnlyApk -ApkPath $apk -Label $Label -RequiredEntries $RequiredEntries
-    $current = New-ArtifactProvenance -Label $Label -RepoPath $RepoPath -ArtifactRelativePath $ArtifactRelativePath -ApkPath $apk -JdkHome $JdkHome -Recipe $Recipe -RequiredLockfiles $RequiredLockfiles -OptionalLockfiles $OptionalLockfiles -RequiredEntries $RequiredEntries -JdkVersion $JdkVersion -Package $Package -BuildToolsDirectory $BuildToolsDirectory
-    Assert-ExpectedApkPackage -Package @{ packageName = $current.artifact.packageName } -Label $Label
+    try {
+        Assert-X86OnlyApk -ApkPath $apk -Label $Label -RequiredEntries $RequiredEntries
+        $current = New-ArtifactProvenance -Label $Label -RepoPath $RepoPath -ArtifactRelativePath $ArtifactRelativePath -ApkPath $apk -JdkHome $JdkHome -Recipe $Recipe -RequiredLockfiles $RequiredLockfiles -OptionalLockfiles $OptionalLockfiles -RequiredEntries $RequiredEntries -JdkVersion $JdkVersion -Package $Package -BuildToolsDirectory $BuildToolsDirectory
+        Assert-ExpectedApkPackage -Package @{ packageName = $current.artifact.packageName } -Label $Label
+    }
+    catch {
+        return New-ReusableEncodedApkResult -Reusable $false -Reason "validation" -Message $_.Exception.Message
+    }
     if ([string]$current.repository.kind -ne "git") {
-        Write-Fail "$Label current inputs are not git-bound ($($current.repository.reason)). Cannot reuse $apk. $(Get-RebuildHint $Label)"
+        return New-ReusableEncodedApkResult -Reusable $false -Reason "current-not-git-bound" -Message "$Label current inputs are not git-bound ($($current.repository.reason)). Cannot reuse $apk. $(Get-RebuildHint $Label)"
     }
     $result = Test-ArtifactProvenanceMatch -Stored $stored -Current $current
     if (-not $result.Match) {
-        Write-Fail @"
+        $message = @"
 $Label provenance mismatch ($($result.Reason)). Sidecar: $sidecar
 Expected: $($result.Expected)
 Actual: $($result.Actual)
 $(Get-RebuildHint $Label)
 "@
+        return New-ReusableEncodedApkResult -Reusable $false -Reason $result.Reason -Message $message
     }
-    Write-Ok "$Label provenance matches; reusing $apk"
-    return $apk
+    return New-ReusableEncodedApkResult -Reusable $true -Path $apk
+}
+
+function Assert-ReusableEncodedApk {
+    param(
+        [Parameter(Mandatory = $true)][string]$Label,
+        [Parameter(Mandatory = $true)][string]$RepoPath,
+        [Parameter(Mandatory = $true)][string]$ArtifactRelativePath,
+        [Parameter(Mandatory = $true)][string]$JdkHome,
+        [Parameter(Mandatory = $true)]$Recipe,
+        [string[]]$RequiredLockfiles = @(),
+        [string[]]$OptionalLockfiles = @(),
+        [string[]]$RequiredEntries = @(),
+        [string]$JdkVersion,
+        $Package,
+        [string]$BuildToolsDirectory
+    )
+    $result = Test-ReusableEncodedApk -Label $Label -RepoPath $RepoPath -ArtifactRelativePath $ArtifactRelativePath -JdkHome $JdkHome -Recipe $Recipe -RequiredLockfiles $RequiredLockfiles -OptionalLockfiles $OptionalLockfiles -RequiredEntries $RequiredEntries -JdkVersion $JdkVersion -Package $Package -BuildToolsDirectory $BuildToolsDirectory
+    if (-not $result.Reusable) {
+        Write-Fail $result.Message
+    }
+    Write-Ok "$Label provenance matches; reusing $($result.Path)"
+    return $result.Path
+}
+
+function Get-EnsuredEncodedApk {
+    param(
+        [Parameter(Mandatory = $true)][string]$Label,
+        [Parameter(Mandatory = $true)][string]$RepoPath,
+        [Parameter(Mandatory = $true)][string]$ArtifactRelativePath,
+        [Parameter(Mandatory = $true)][string]$JdkHome,
+        [Parameter(Mandatory = $true)]$Recipe,
+        [Parameter(Mandatory = $true)][scriptblock]$Build,
+        [string[]]$RequiredLockfiles = @(),
+        [string[]]$OptionalLockfiles = @(),
+        [string[]]$RequiredEntries = @(),
+        [string]$JdkVersion,
+        $Package,
+        [string]$BuildToolsDirectory
+    )
+    $result = Test-ReusableEncodedApk -Label $Label -RepoPath $RepoPath -ArtifactRelativePath $ArtifactRelativePath -JdkHome $JdkHome -Recipe $Recipe -RequiredLockfiles $RequiredLockfiles -OptionalLockfiles $OptionalLockfiles -RequiredEntries $RequiredEntries -JdkVersion $JdkVersion -Package $Package -BuildToolsDirectory $BuildToolsDirectory
+    if ($result.Reusable) {
+        Write-Ok "$Label provenance matches; reusing $($result.Path)"
+        return $result.Path
+    }
+    switch ($result.Reason) {
+        "missing-artifact" { Write-Step "$Label encoded APK is missing; building." }
+        "missing-sidecar" { Write-Step "$Label provenance sidecar is missing; building." }
+        default { Write-Step "$Label encoded APK is not reusable ($($result.Reason)); building." }
+    }
+    return & $Build
+}
+
+function Invoke-EnsureX86Apks {
+    param(
+        [string]$ZappJdkVersion,
+        [string]$RnzappJdkVersion,
+        $ZappPackage,
+        $RnzappPackage
+    )
+    $needZapp = $Target -in @("Both", "Zapp")
+    $needRnzapp = $Target -in @("Both", "Rnzapp")
+    $zappApk = $null
+    $rnzappApk = $null
+
+    if ($needZapp) {
+        $zappApk = Get-EnsuredEncodedApk -Label "zApp" -RepoPath $FrontendRepo -ArtifactRelativePath $ZappApkRel -JdkHome $Jdk11 -Recipe (Get-ZappRecipe) -RequiredLockfiles $ZappRequiredLockfiles -OptionalLockfiles $ZappOptionalLockfiles -JdkVersion $ZappJdkVersion -Package $ZappPackage -Build {
+            if ($script:BuildZappRunner) {
+                return [string](& $script:BuildZappRunner)
+            }
+            return Build-Zapp
+        }
+    }
+    if ($needRnzapp) {
+        $rnTools = Find-SdkBuildTools -Optional
+        $rnRecipe = Get-RnzappRecipe -RepoPath $RnzappRepo -BuildTools $rnTools
+        $rnToolsDir = $null
+        if ($rnTools) {
+            $rnToolsDir = $rnTools.Directory
+        }
+        $rnzappApk = Get-EnsuredEncodedApk -Label "rnzapp" -RepoPath $RnzappRepo -ArtifactRelativePath $RnzappApkRel -JdkHome $Jdk17 -Recipe $rnRecipe -RequiredLockfiles $RnzappRequiredLockfiles -OptionalLockfiles $RnzappOptionalLockfiles -RequiredEntries $RnzappRequiredEntries -JdkVersion $RnzappJdkVersion -Package $RnzappPackage -BuildToolsDirectory $rnToolsDir -Build {
+            if ($script:BuildRnzappRunner) {
+                return [string](& $script:BuildRnzappRunner)
+            }
+            return Build-Rnzapp
+        }
+    }
+
+    return [pscustomobject]@{
+        zappApk   = $zappApk
+        rnzappApk = $rnzappApk
+    }
 }
 
 function Save-BuiltArtifactProvenance {
@@ -1878,7 +1999,12 @@ function Invoke-BuildZioskX86ApksMain {
     try {
         $script:X86ApkBuildLocks = Acquire-X86ApkBuildLocks -Pairs (Get-X86ApkBuildLockPairs)
 
-        if ($SkipBuild) {
+        if ($EnsureApks) {
+            $ensured = Invoke-EnsureX86Apks
+            $zappApk = $ensured.zappApk
+            $rnzappApk = $ensured.rnzappApk
+        }
+        elseif ($SkipBuild) {
             if ($buildZapp) {
                 $zappApk = Assert-ReusableEncodedApk -Label "zApp" -RepoPath $FrontendRepo -ArtifactRelativePath $ZappApkRel -JdkHome $Jdk11 -Recipe (Get-ZappRecipe) -RequiredLockfiles $ZappRequiredLockfiles -OptionalLockfiles $ZappOptionalLockfiles
             }
@@ -1908,7 +2034,7 @@ function Invoke-BuildZioskX86ApksMain {
 
         if ($zappApk) { Write-Output "ZAPP_APK=$zappApk" }
         if ($rnzappApk) { Write-Output "RNZAPP_APK=$rnzappApk" }
-        Write-Ok "Build complete (Target=$Target Install=$Install)."
+        Write-Ok "Build complete (Target=$Target Install=$Install EnsureApks=$EnsureApks SkipBuild=$SkipBuild)."
     }
     finally {
         Release-X86ApkBuildLocks -Locks $script:X86ApkBuildLocks

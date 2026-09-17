@@ -2,17 +2,23 @@ $script:WorkflowPlanSchema = "ziosk.workflow.plan.v1"
 $script:WorkflowResultSchema = "ziosk.workflow.result.v1"
 
 $script:PreferredProfiles = @(
-    "Bootstrap",
+    "Setup",
+    "Boot",
     "LoadContent",
-    "Dining",
-    "Demo",
     "Build",
     "Install",
-    "RestartZapp",
+    "StartZapp",
     "VerifyEnvironment",
     "BeginRnLaunchProof",
     "CompleteRnLaunchProof"
 )
+
+$script:DeprecatedProfiles = @{
+    Dining      = "Dining is no longer a profile. Use -Profile Setup -DepotEntry <entry>."
+    Demo        = "Demo is no longer a profile. DemoMode is a settings override, not a profile. Use -Profile Setup -DepotEntry <entry>. Setup loads depot settings unchanged; apply a DemoMode override separately if needed."
+    Bootstrap   = "Bootstrap is now -Profile Boot."
+    RestartZapp = "RestartZapp is now -Profile StartZapp. StartZapp launches zapp if stopped, or asks before one force-stop restart if already running."
+}
 
 $script:LegacyMutationNames = @(
     "DepotEntry",
@@ -47,26 +53,24 @@ $script:WorkflowShapingInputNames = @(
 )
 
 $script:ProfileAllowedShapingInputs = @{
-    Bootstrap             = @("MetroWorktree", "AppiumCmd")
+    Setup                 = @("DepotEntry", "MetroWorktree", "PosAddress", "AppiumCmd")
+    Boot                  = @()
     LoadContent           = @("DepotEntry")
-    Dining                = @("DepotEntry", "MetroWorktree", "PosAddress", "AppiumCmd")
-    Demo                  = @("DepotEntry", "MetroWorktree", "PosAddress", "AppiumCmd")
     Build                 = @()
     Install               = @()
-    RestartZapp           = @()
+    StartZapp             = @()
     VerifyEnvironment     = @()
     BeginRnLaunchProof    = @()
     CompleteRnLaunchProof = @("RnLaunchProofToken", "RnLaunchZtesterReceipt")
 }
 
 $script:ProfileImpliedShapingInputs = @{
-    Bootstrap             = @()
+    Setup                 = @("PushDevSettings", "DemoMode", "BuildX86Apks", "InstallX86Apks", "RestartZapp")
+    Boot                  = @()
     LoadContent           = @()
-    Dining                = @("PushDevSettings", "BuildX86Apks", "InstallX86Apks")
-    Demo                  = @("PushDevSettings", "DemoMode", "BuildX86Apks", "InstallX86Apks")
     Build                 = @("BuildX86Apks")
     Install               = @("InstallX86Apks")
-    RestartZapp           = @("RestartZapp")
+    StartZapp             = @("RestartZapp")
     VerifyEnvironment     = @()
     BeginRnLaunchProof    = @("BeginRnLaunchProof")
     CompleteRnLaunchProof = @("CompleteRnLaunchProof")
@@ -88,20 +92,21 @@ function Get-ZioskWorkflowMigrationGuidance {
     return @"
 Preferred Interface: pass exactly one -Profile from: $($script:PreferredProfiles -join ', ').
 
-  -Profile Bootstrap
+  -Profile Setup -DepotEntry <entry>
+  -Profile Boot
   -Profile LoadContent -DepotEntry <entry>
-  -Profile Dining -DepotEntry <entry>
-  -Profile Demo -DepotEntry <entry>
   -Profile Build
   -Profile Install
-  -Profile RestartZapp
+  -Profile StartZapp
   -Profile VerifyEnvironment
   -Profile BeginRnLaunchProof
   -Profile CompleteRnLaunchProof -RnLaunchProofToken <token> -RnLaunchZtesterReceipt <json>
 
+Setup is the content-agnostic path from no AVD / no x86 APKs to a running zapp. It owns Boot, ensure APKs (build or reuse), Install, LoadContent, StartZapp, and Verify. It requires -DepotEntry <entry>. It does not start Appium, write dining/RN settings, or run RN proof. Terminal states are ready (ZActivity foreground with the selected content) or restart_required (content/APKs on the device; zapp needs an approved StartZapp restart).
+StartZapp is the approval gate: launch zapp if stopped (monkey, no force-stop), or ask before one force-stop restart if already running. Never stops rnzapp. Setup calls StartZapp automatically; invoke -Profile StartZapp separately when Setup ends restart_required.
+DemoMode is no longer a profile; it is a settings override. Dining and Demo are gone. Legacy -DepotEntry + -PushDevSettings + -BuildX86Apks + -InstallX86Apks maps to Setup. The same set plus -DemoMode also maps to Setup and notes that DemoMode is a settings override, not a profile.
 -RequireRnLaunch is rejected. Use BeginRnLaunchProof, a ztester semantic click, then CompleteRnLaunchProof.
--RestartZapp is never implied. After LoadContent, Dining, Demo, or Install, ask the user, then invoke -Profile RestartZapp separately. Do not pass -RestartZapp on Dining, Demo, or Install (that reruns their work). Legacy -RestartZapp alone maps to -Profile RestartZapp.
-Named profiles reject unused workflow switches, including redundant -PushDevSettings/-DemoMode/-BuildX86Apks/-InstallX86Apks/-RestartZapp/-BeginRnLaunchProof/-CompleteRnLaunchProof when the profile already defines them. Optional extras: Bootstrap MetroWorktree/AppiumCmd; LoadContent DepotEntry; Dining/Demo DepotEntry plus MetroWorktree/PosAddress/AppiumCmd; CompleteRnLaunchProof token+receipt only.
+Named profiles reject unused workflow switches, including redundant -PushDevSettings/-DemoMode/-BuildX86Apks/-InstallX86Apks/-RestartZapp/-BeginRnLaunchProof/-CompleteRnLaunchProof when the profile already defines them. Optional extras: Setup DepotEntry plus MetroWorktree/PosAddress/AppiumCmd for advanced testing (not applied by Setup); LoadContent DepotEntry; CompleteRnLaunchProof token+receipt only.
 Do not mix switches that imply different profiles. Preview with -PlanOnly (no device required).
 "@
 }
@@ -113,26 +118,29 @@ function Test-ZioskWorkflowTextPresent([string]$Value) {
 function Get-ZioskWorkflowReadyMeaning {
     param([Parameter(Mandatory = $true)][string]$TerminalState)
     switch ($TerminalState) {
-        "bootstrapped" {
-            return "AVD is booted with identity, root, nohup, dual-root bind, a11y, and Appium. No restaurant content, APKs, or dining settings were applied. Not dining_ready. Not RN proof."
+        "ready" {
+            return "zapp is foreground (ZActivity) with the selected depot content. Packages are installed and content roots are unified. Appium, Metro, dining/RN settings merge, and RN proof were not applied."
+        }
+        "restart_required" {
+            return "Content and x86 APKs are on the AVD. zapp is already running and needs an approved -Profile StartZapp restart to pick them up. Never force-stops without that approval. Not RN proof. Appium, Metro, and dining/RN settings were not applied."
+        }
+        "booted" {
+            return "Named AVD exists and is usable (identity, root, nohup, SELinux permissive, unified content roots). No APKs, restaurant content, or zapp start. Appium was not started."
         }
         "content_loaded_restart_required" {
-            return "Managed restaurant content is on the AVD with identity, root, nohup, and a unified triple-root bind. No APKs, dining settings, grants, Appium, or Metro were applied. Not dining_ready. Not RN proof. Apps may still need a user-approved -Profile RestartZapp to pick up the new content."
-        }
-        "dining_configured_restart_required" {
-            return "Restaurant content, x86 APK build+install, rnzapp storage permissions, and dining flags are on the AVD. A user-approved zapp restart is still required. Not dining_ready. Not RN proof. Ask, then invoke -Profile RestartZapp separately."
+            return "Managed restaurant content is on the AVD with identity, root, nohup, and a unified triple-root bind. No APKs, dining settings, grants, Appium, or Metro were applied. Apps may still need a user-approved -Profile StartZapp to pick up the new content."
         }
         "artifacts_built" {
-            return "x86 APK build completed on the host. No emulator, Appium, content, or settings were touched. Artifacts are not installed. Not dining_ready."
+            return "x86 APK build completed on the host. No emulator, Appium, content, or settings were touched. Artifacts are not installed."
         }
         "artifacts_installed_restart_required" {
-            return "Provenance-validated APKs are installed on the selected AVD and rnzapp storage permissions were granted. Content and settings were not rewritten. Appium was not started. A user-approved zapp restart is required before DUI re-enumerates rnzapp. Ask, then invoke -Profile RestartZapp separately."
+            return "Provenance-validated APKs are installed on the selected AVD. Content and settings were not rewritten. Appium was not started. A user-approved -Profile StartZapp is required before DUI re-enumerates packages."
         }
-        "zapp_restarted" {
-            return "Approved zapp restart completed on the already-running AVD and ZActivity is foreground. Content, APKs, settings, and Appium were not touched. Not dining_ready. Not RN proof."
+        "zapp_started" {
+            return "zapp was launched or approved-restarted and ZActivity is foreground. Content, APKs, settings, and Appium were not touched. rnzapp was not stopped."
         }
         "environment_verified" {
-            return "Read-only baseline of the already-running AVD. Identity/boot, root, nohup, SELinux permissive, unified bind (content may be empty), a11y=1, and Appium+UiAutomator2 must already be observable or this fails. Package presence is reported but not required. No grants, settings, content, or process starts. Not dining_ready."
+            return "Read-only baseline of the already-running AVD. Identity/boot, root, nohup, SELinux permissive, unified bind (content may be empty), a11y=1, and Appium+UiAutomator2 must already be observable or this fails. Package presence is reported but not required. No grants, settings, content, or process starts."
         }
         "rn_proof_begun" {
             return "Observation-only proof token recorded. A ztester semantic click is required next. begun is not behavioral proof."
@@ -172,23 +180,23 @@ function New-ZioskWorkflowRequest {
     )
 
     return [pscustomobject]@{
-        Profile                 = [string]$Profile
-        PlanOnly                = [bool]$PlanOnly
-        DepotEntry              = [string]$DepotEntry
-        MetroWorktree           = [string]$MetroWorktree
-        PushDevSettings         = [bool]$PushDevSettings
-        DemoMode                = [bool]$DemoMode
-        BuildX86Apks            = [bool]$BuildX86Apks
-        InstallX86Apks          = [bool]$InstallX86Apks
-        RestartZapp             = [bool]$RestartZapp
-        BeginRnLaunchProof      = [bool]$BeginRnLaunchProof
-        CompleteRnLaunchProof   = [bool]$CompleteRnLaunchProof
-        RnLaunchProofToken      = [string]$RnLaunchProofToken
-        RnLaunchZtesterReceipt  = [string]$RnLaunchZtesterReceipt
-        ManualRnLaunchWait      = [bool]$ManualRnLaunchWait
-        RequireRnLaunch         = [bool]$RequireRnLaunch
-        PosAddress              = [string]$PosAddress
-        AppiumCmd               = [string]$AppiumCmd
+        Profile                = [string]$Profile
+        PlanOnly               = [bool]$PlanOnly
+        DepotEntry             = [string]$DepotEntry
+        MetroWorktree          = [string]$MetroWorktree
+        PushDevSettings        = [bool]$PushDevSettings
+        DemoMode               = [bool]$DemoMode
+        BuildX86Apks           = [bool]$BuildX86Apks
+        InstallX86Apks         = [bool]$InstallX86Apks
+        RestartZapp            = [bool]$RestartZapp
+        BeginRnLaunchProof     = [bool]$BeginRnLaunchProof
+        CompleteRnLaunchProof  = [bool]$CompleteRnLaunchProof
+        RnLaunchProofToken     = [string]$RnLaunchProofToken
+        RnLaunchZtesterReceipt = [string]$RnLaunchZtesterReceipt
+        ManualRnLaunchWait     = [bool]$ManualRnLaunchWait
+        RequireRnLaunch        = [bool]$RequireRnLaunch
+        PosAddress             = [string]$PosAddress
+        AppiumCmd              = [string]$AppiumCmd
     }
 }
 
@@ -240,51 +248,30 @@ function Get-ZioskWorkflowAvdApplySteps {
     )
 }
 
-function Get-ZioskWorkflowBootstrapApplySteps {
-    param($Request)
-    $steps = New-Object System.Collections.Generic.List[string]
-    foreach ($step in Get-ZioskWorkflowAvdApplySteps) { $steps.Add($step) | Out-Null }
-    $steps.Add("Ensure-NohupAndSelinux") | Out-Null
-    $steps.Add("Ensure-ContentBindMount") | Out-Null
-    $steps.Add("Ensure-A11yProp") | Out-Null
-    $steps.Add("Ensure-Appium") | Out-Null
-    foreach ($step in Get-ZioskWorkflowMetroSteps $Request) { $steps.Add($step) | Out-Null }
-    return @($steps)
+function Get-ZioskWorkflowBootApplySteps {
+    return @("Invoke-EmulatorBoot")
 }
 
 function Get-ZioskWorkflowLoadContentApplySteps {
-    $steps = New-Object System.Collections.Generic.List[string]
-    foreach ($step in Get-ZioskWorkflowAvdApplySteps) { $steps.Add($step) | Out-Null }
-    $steps.Add("Ensure-NohupAndSelinux") | Out-Null
-    $steps.Add("Push-DepotEntryIfRequested") | Out-Null
-    $steps.Add("Ensure-ContentBindMount") | Out-Null
-    return @($steps)
-}
-
-function Get-ZioskWorkflowDiningApplySteps {
-    param($Request)
-    $steps = New-Object System.Collections.Generic.List[string]
-    foreach ($step in Get-ZioskWorkflowAvdApplySteps) { $steps.Add($step) | Out-Null }
-    $steps.Add("Ensure-NohupAndSelinux") | Out-Null
-    $steps.Add("Push-DepotEntryIfRequested") | Out-Null
-    $steps.Add("Ensure-ContentBindMount") | Out-Null
-    $steps.Add("Invoke-X86ApkScript") | Out-Null
-    $steps.Add("Ensure-A11yProp") | Out-Null
-    $steps.Add("Ensure-Appium") | Out-Null
-    foreach ($step in Get-ZioskWorkflowMetroSteps $Request) { $steps.Add($step) | Out-Null }
-    $steps.Add("Push-DevSettingsIfRequested") | Out-Null
-    return @($steps)
-}
-
-function Get-ZioskWorkflowDiningVerifySteps {
     return @(
-        "Assert-DiningPackagesPresentReadOnly",
-        "Assert-RnzappStorageGranted",
-        "Assert-RnzappLegacyStorageAllowed",
-        "Assert-TripleContentRoot",
-        "Assert-DiningSettingsReadOnly",
-        "Assert-DiningReady"
+        "Invoke-EmulatorBoot",
+        "Push-DepotEntryIfRequested",
+        "Ensure-ContentBindMount"
     )
+}
+
+function Get-ZioskWorkflowSetupApplySteps {
+    return @(
+        "Invoke-EmulatorBoot",
+        "Invoke-X86ApkScript",
+        "Push-DepotEntryIfRequested",
+        "Ensure-ContentBindMount",
+        "Invoke-StartZapp"
+    )
+}
+
+function Get-ZioskWorkflowSetupVerifySteps {
+    return @("Assert-SetupReadOnly")
 }
 
 function New-ZioskWorkflowPlan {
@@ -297,6 +284,8 @@ function New-ZioskWorkflowPlan {
         [string[]]$ApplySteps = @(),
         [string[]]$VerifySteps = @(),
         [hashtable]$Effective = @{},
+        [string[]]$Notes = @(),
+        [string[]]$PossibleTerminalStates = @(),
         [bool]$RequiresDepotEntry = $false,
         [bool]$RequiresDevice = $false,
         [bool]$RequiresAvdLock = $false,
@@ -309,17 +298,22 @@ function New-ZioskWorkflowPlan {
     )
 
     $effective = [ordered]@{
-        DepotEntry             = $(if ($Effective.ContainsKey("DepotEntry")) { [string]$Effective.DepotEntry } else { [string]$Request.DepotEntry })
-        MetroWorktree          = [string]$Request.MetroWorktree
-        PushDevSettings        = $(if ($Effective.ContainsKey("PushDevSettings")) { [bool]$Effective.PushDevSettings } else { $false })
-        DemoMode               = $(if ($Effective.ContainsKey("DemoMode")) { [bool]$Effective.DemoMode } else { $false })
-        BuildX86Apks           = $(if ($Effective.ContainsKey("BuildX86Apks")) { [bool]$Effective.BuildX86Apks } else { $false })
-        InstallX86Apks         = $(if ($Effective.ContainsKey("InstallX86Apks")) { [bool]$Effective.InstallX86Apks } else { $false })
-        RestartZapp            = $(if ($Effective.ContainsKey("RestartZapp")) { [bool]$Effective.RestartZapp } else { [bool]$Request.RestartZapp })
-        BeginRnLaunchProof     = $(if ($Effective.ContainsKey("BeginRnLaunchProof")) { [bool]$Effective.BeginRnLaunchProof } else { $false })
-        CompleteRnLaunchProof  = $(if ($Effective.ContainsKey("CompleteRnLaunchProof")) { [bool]$Effective.CompleteRnLaunchProof } else { $false })
-        ManualRnLaunchWait     = $(if ($Effective.ContainsKey("ManualRnLaunchWait")) { [bool]$Effective.ManualRnLaunchWait } else { $false })
-        PosAddress             = [string]$Request.PosAddress
+        DepotEntry            = $(if ($Effective.ContainsKey("DepotEntry")) { [string]$Effective.DepotEntry } else { [string]$Request.DepotEntry })
+        MetroWorktree         = [string]$Request.MetroWorktree
+        PushDevSettings       = $(if ($Effective.ContainsKey("PushDevSettings")) { [bool]$Effective.PushDevSettings } else { $false })
+        DemoMode              = $(if ($Effective.ContainsKey("DemoMode")) { [bool]$Effective.DemoMode } else { $false })
+        BuildX86Apks          = $(if ($Effective.ContainsKey("BuildX86Apks")) { [bool]$Effective.BuildX86Apks } else { $false })
+        InstallX86Apks        = $(if ($Effective.ContainsKey("InstallX86Apks")) { [bool]$Effective.InstallX86Apks } else { $false })
+        RestartZapp           = $(if ($Effective.ContainsKey("RestartZapp")) { [bool]$Effective.RestartZapp } else { [bool]$Request.RestartZapp })
+        BeginRnLaunchProof    = $(if ($Effective.ContainsKey("BeginRnLaunchProof")) { [bool]$Effective.BeginRnLaunchProof } else { $false })
+        CompleteRnLaunchProof = $(if ($Effective.ContainsKey("CompleteRnLaunchProof")) { [bool]$Effective.CompleteRnLaunchProof } else { $false })
+        ManualRnLaunchWait    = $(if ($Effective.ContainsKey("ManualRnLaunchWait")) { [bool]$Effective.ManualRnLaunchWait } else { $false })
+        PosAddress            = [string]$Request.PosAddress
+    }
+
+    $possible = @($PossibleTerminalStates)
+    if ($possible.Count -eq 0) {
+        $possible = @($TerminalState)
     }
 
     $mode = $(if ($Request.PlanOnly) { "PlanOnly" } else { "Apply" })
@@ -328,11 +322,13 @@ function New-ZioskWorkflowPlan {
         Profile                   = $Profile
         Mode                      = $mode
         TerminalState             = $TerminalState
+        PossibleTerminalStates    = @($possible)
         ReadyMeaning              = Get-ZioskWorkflowReadyMeaning -TerminalState $TerminalState
         Effects                   = @($Effects)
         Prerequisites             = @($Prerequisites)
         ApplySteps                = @($ApplySteps)
         VerifySteps               = @($VerifySteps)
+        Notes                     = @($Notes)
         Effective                 = [pscustomobject]$effective
         RequiresDepotEntry        = [bool]$RequiresDepotEntry
         RequiresDevice            = [bool]$RequiresDevice
@@ -409,8 +405,11 @@ function Resolve-ZioskWorkflowNamedProfile {
     if ($Request.RequireRnLaunch) {
         Deny-ZioskWorkflowRequest "-RequireRnLaunch is not a valid RN proof."
     }
-    if ($Request.RestartZapp -and $Profile -ne "RestartZapp") {
-        Deny-ZioskWorkflowRequest "-RestartZapp is not valid with -Profile $Profile. Invoke -Profile RestartZapp separately after this profile succeeds. Embedding restart on Dining, Demo, or Install reruns that work."
+    if ($Request.RestartZapp -and $Profile -ne "StartZapp") {
+        $implied = @($script:ProfileImpliedShapingInputs[$Profile])
+        if ($implied -notcontains "RestartZapp") {
+            Deny-ZioskWorkflowRequest "-RestartZapp is not valid with -Profile $Profile. Invoke -Profile StartZapp separately after this profile succeeds. Embedding restart on Setup, LoadContent, or Install reruns that work."
+        }
     }
     if ($Request.BeginRnLaunchProof -and $Profile -ne "BeginRnLaunchProof") {
         Deny-ZioskWorkflowRequest "Cannot combine -BeginRnLaunchProof with -Profile $Profile."
@@ -423,23 +422,61 @@ function Resolve-ZioskWorkflowNamedProfile {
     }
 
     switch ($Profile) {
-        "Bootstrap" {
-            Assert-ZioskWorkflowNamedProfileInputs -Profile $Profile -Request $Request
-            $effects = @(
-                "avd_boot_or_reuse",
-                "identity_root_nohup_bind",
-                "a11y_prop",
-                "appium_ready"
-            )
-            if (Test-ZioskWorkflowTextPresent $Request.MetroWorktree) {
-                $effects += @("metro_ready")
+        "Setup" {
+            if (-not (Test-ZioskWorkflowTextPresent $Request.DepotEntry)) {
+                Deny-ZioskWorkflowRequest "-Profile Setup requires -DepotEntry <entry>."
             }
+            Assert-ZioskWorkflowNamedProfileInputs -Profile $Profile -Request $Request
             return New-ZioskWorkflowPlan -Profile $Profile -Request $Request `
-                -TerminalState "bootstrapped" `
-                -Effects $effects `
-                -Prerequisites @("named AVD exists or can be booted", "Android SDK emulator and adb") `
-                -ApplySteps (Get-ZioskWorkflowBootstrapApplySteps $Request) `
-                -VerifySteps @("Assert-BootstrapReadOnly") `
+                -TerminalState "ready" `
+                -PossibleTerminalStates @("ready", "restart_required") `
+                -Effects @(
+                    "avd_create_or_boot",
+                    "identity_root_nohup_bind",
+                    "apk_build_or_reuse",
+                    "apk_install",
+                    "transactional_content",
+                    "conditional_zapp_start"
+                ) `
+                -Prerequisites @(
+                    "DepotEntry is a C:\\system_depot child",
+                    "Android SDK emulator, adb, and (if the AVD is missing) sdkmanager/avdmanager",
+                    "if zapp is already running, Setup ends restart_required until -Profile StartZapp is approved"
+                ) `
+                -ApplySteps (Get-ZioskWorkflowSetupApplySteps) `
+                -VerifySteps (Get-ZioskWorkflowSetupVerifySteps) `
+                -Notes @(
+                    "Setup does not start Appium, write dining/RN settings, or run RN proof.",
+                    "Depot content/, settings/, and optional Settings_Developer.xml are loaded unchanged."
+                ) `
+                -Effective @{
+                    DepotEntry      = $Request.DepotEntry
+                    PushDevSettings = $false
+                    DemoMode        = $false
+                    BuildX86Apks    = $true
+                    InstallX86Apks  = $true
+                    RestartZapp     = $false
+                } `
+                -RequiresDepotEntry $true -RequiresDevice $true -RequiresAvdLock $true `
+                -RequiresHostAdbTools $true -RequiresHostEmulatorTools $true `
+                -MutatesDevice $true -MutatesHostProcesses $true -MutatesBuild $true `
+                -RestartRequired $true
+        }
+        "Boot" {
+            Assert-ZioskWorkflowNamedProfileInputs -Profile $Profile -Request $Request
+            return New-ZioskWorkflowPlan -Profile $Profile -Request $Request `
+                -TerminalState "booted" `
+                -Effects @(
+                    "avd_create_or_boot",
+                    "identity_root_nohup_bind"
+                ) `
+                -Prerequisites @(
+                    "Android SDK emulator and adb",
+                    "if the named AVD is missing: sdkmanager, avdmanager, and API 29 Google APIs x86"
+                ) `
+                -ApplySteps (Get-ZioskWorkflowBootApplySteps) `
+                -VerifySteps @("Assert-BootReadOnly") `
+                -Notes @("Root, nohup, SELinux, and content-root bind are Boot implementation details, not separate profiles.") `
                 -RequiresDevice $true -RequiresAvdLock $true `
                 -RequiresHostAdbTools $true -RequiresHostEmulatorTools $true `
                 -MutatesDevice $true -MutatesHostProcesses $true
@@ -452,13 +489,13 @@ function Resolve-ZioskWorkflowNamedProfile {
             return New-ZioskWorkflowPlan -Profile $Profile -Request $Request `
                 -TerminalState "content_loaded_restart_required" `
                 -Effects @(
-                    "avd_boot_or_reuse",
+                    "avd_create_or_boot",
                     "identity_root_nohup_bind",
                     "transactional_content"
                 ) `
                 -Prerequisites @(
                     "DepotEntry is a C:\\system_depot child",
-                    "named AVD exists or can be booted"
+                    "named AVD exists or can be created and booted"
                 ) `
                 -ApplySteps (Get-ZioskWorkflowLoadContentApplySteps) `
                 -VerifySteps @("Assert-TripleContentRoot") `
@@ -473,91 +510,6 @@ function Resolve-ZioskWorkflowNamedProfile {
                 -RequiresDepotEntry $true -RequiresDevice $true -RequiresAvdLock $true `
                 -RequiresHostAdbTools $true -RequiresHostEmulatorTools $true `
                 -MutatesDevice $true -MutatesHostProcesses $true `
-                -RestartRequired $true
-        }
-        "Dining" {
-            if (-not (Test-ZioskWorkflowTextPresent $Request.DepotEntry)) {
-                Deny-ZioskWorkflowRequest "-Profile Dining requires -DepotEntry <entry>."
-            }
-            if ($Request.DemoMode) {
-                Deny-ZioskWorkflowRequest "-Profile Dining does not accept -DemoMode. Use -Profile Demo -DepotEntry <entry>."
-            }
-            Assert-ZioskWorkflowNamedProfileInputs -Profile $Profile -Request $Request
-            $effects = @(
-                "avd_boot_or_reuse",
-                "identity_root_nohup_bind",
-                "transactional_content",
-                "apk_build_and_install",
-                "rnzapp_storage_permissions",
-                "dining_settings",
-                "a11y_prop",
-                "appium_ready"
-            )
-            if (Test-ZioskWorkflowTextPresent $Request.MetroWorktree) {
-                $effects += @("metro_ready")
-            }
-            return New-ZioskWorkflowPlan -Profile $Profile -Request $Request `
-                -TerminalState "dining_configured_restart_required" `
-                -Effects $effects `
-                -Prerequisites @(
-                    "DepotEntry is a C:\\system_depot child",
-                    "named AVD exists or can be booted",
-                    "invoke -Profile RestartZapp separately after explicit user approval"
-                ) `
-                -ApplySteps (Get-ZioskWorkflowDiningApplySteps $Request) `
-                -VerifySteps (Get-ZioskWorkflowDiningVerifySteps) `
-                -Effective @{
-                    DepotEntry      = $Request.DepotEntry
-                    PushDevSettings = $true
-                    DemoMode        = $false
-                    BuildX86Apks    = $true
-                    InstallX86Apks  = $true
-                    RestartZapp     = $false
-                } `
-                -RequiresDepotEntry $true -RequiresDevice $true -RequiresAvdLock $true `
-                -RequiresHostAdbTools $true -RequiresHostEmulatorTools $true `
-                -MutatesDevice $true -MutatesHostProcesses $true -MutatesBuild $true `
-                -RestartRequired $true
-        }
-        "Demo" {
-            if (-not (Test-ZioskWorkflowTextPresent $Request.DepotEntry)) {
-                Deny-ZioskWorkflowRequest "-Profile Demo requires -DepotEntry <entry>."
-            }
-            Assert-ZioskWorkflowNamedProfileInputs -Profile $Profile -Request $Request
-            $effects = @(
-                "avd_boot_or_reuse",
-                "identity_root_nohup_bind",
-                "transactional_content",
-                "apk_build_and_install",
-                "rnzapp_storage_permissions",
-                "demo_settings",
-                "a11y_prop",
-                "appium_ready"
-            )
-            if (Test-ZioskWorkflowTextPresent $Request.MetroWorktree) {
-                $effects += @("metro_ready")
-            }
-            return New-ZioskWorkflowPlan -Profile $Profile -Request $Request `
-                -TerminalState "dining_configured_restart_required" `
-                -Effects $effects `
-                -Prerequisites @(
-                    "DepotEntry is a C:\\system_depot child",
-                    "named AVD exists or can be booted",
-                    "invoke -Profile RestartZapp separately after explicit user approval"
-                ) `
-                -ApplySteps (Get-ZioskWorkflowDiningApplySteps $Request) `
-                -VerifySteps (Get-ZioskWorkflowDiningVerifySteps) `
-                -Effective @{
-                    DepotEntry      = $Request.DepotEntry
-                    PushDevSettings = $true
-                    DemoMode        = $true
-                    BuildX86Apks    = $true
-                    InstallX86Apks  = $true
-                    RestartZapp     = $false
-                } `
-                -RequiresDepotEntry $true -RequiresDevice $true -RequiresAvdLock $true `
-                -RequiresHostAdbTools $true -RequiresHostEmulatorTools $true `
-                -MutatesDevice $true -MutatesHostProcesses $true -MutatesBuild $true `
                 -RestartRequired $true
         }
         "Build" {
@@ -581,11 +533,11 @@ function Resolve-ZioskWorkflowNamedProfile {
             $apply.Add("Invoke-X86ApkScript") | Out-Null
             return New-ZioskWorkflowPlan -Profile $Profile -Request $Request `
                 -TerminalState "artifacts_installed_restart_required" `
-                -Effects @("avd_boot_or_reuse", "apk_install", "rnzapp_storage_permissions") `
+                -Effects @("avd_create_or_boot", "apk_install") `
                 -Prerequisites @(
-                    "named AVD can be selected and booted",
+                    "named AVD can be selected, created, and booted",
                     "provenance-validated encoded APKs exist or Build ran first",
-                    "invoke -Profile RestartZapp separately after explicit user approval"
+                    "invoke -Profile StartZapp separately after explicit user approval if zapp is already running"
                 ) `
                 -ApplySteps @($apply) `
                 -VerifySteps @("Assert-InstallPackagesReadOnly") `
@@ -599,17 +551,18 @@ function Resolve-ZioskWorkflowNamedProfile {
                 -MutatesDevice $true -MutatesHostProcesses $true `
                 -RestartRequired $true
         }
-        "RestartZapp" {
+        "StartZapp" {
             Assert-ZioskWorkflowNamedProfileInputs -Profile $Profile -Request $Request
             return New-ZioskWorkflowPlan -Profile $Profile -Request $Request `
-                -TerminalState "zapp_restarted" `
-                -Effects @("approved_zapp_restart") `
+                -TerminalState "zapp_started" `
+                -Effects @("approved_zapp_start") `
                 -Prerequisites @(
                     "named AVD is already running and booted",
-                    "explicit user approval to force-stop com.ttm.zapp"
+                    "invoking this profile is approval to force-stop com.ttm.zapp if it is already running"
                 ) `
-                -ApplySteps @("Assert-RunningAvdForRestart", "Restart-ZappIfRequested") `
+                -ApplySteps @("Assert-RunningAvdForStartZapp", "Invoke-StartZapp") `
                 -VerifySteps @("Assert-ZActivityForegroundReadOnly") `
+                -Notes @("Never stops com.ttm.rnzapp. Force-stop is used only for com.ttm.zapp after this profile is invoked.") `
                 -Effective @{ RestartZapp = $true } `
                 -RequiresDevice $true -RequiresAvdLock $true `
                 -RequiresHostAdbTools $true `
@@ -735,22 +688,27 @@ function Resolve-ZioskWorkflowLegacyProfile {
             -RequiresDevice $true -RequiresAvdLock $true -RequiresHostAdbTools $true
     }
 
-    $legacyDining = $set.Contains("DepotEntry") -and $set.Contains("PushDevSettings") -and $set.Contains("BuildX86Apks") -and $set.Contains("InstallX86Apks")
-    if ($legacyDining) {
+    $legacySetup = $set.Contains("DepotEntry") -and $set.Contains("PushDevSettings") -and $set.Contains("BuildX86Apks") -and $set.Contains("InstallX86Apks")
+    if ($legacySetup) {
         if ($set.Contains("RestartZapp")) {
-            Deny-ZioskWorkflowRequest "Do not combine -RestartZapp with dining switches. Finish Dining or Demo first, then invoke -Profile RestartZapp separately."
+            Deny-ZioskWorkflowRequest "Do not combine -RestartZapp with the old Dining/Demo switch set. Finish Setup first, then invoke -Profile StartZapp separately if zapp is already running."
         }
         $extra = @($flags | Where-Object { $_ -notin @("DepotEntry", "PushDevSettings", "BuildX86Apks", "InstallX86Apks", "DemoMode") })
         if ($extra.Count -gt 0) {
-            Deny-ZioskWorkflowRequest ("Ambiguous legacy dining mix includes: {0}." -f ($extra -join ", "))
+            Deny-ZioskWorkflowRequest ("Ambiguous legacy setup mix includes: {0}." -f ($extra -join ", "))
         }
-        $profile = $(if ($Request.DemoMode) { "Demo" } else { "Dining" })
-        $clone = Copy-ZioskWorkflowRequestForNamedProfile -Profile $profile -Request $Request
-        return Resolve-ZioskWorkflowNamedProfile -Profile $profile -Request $clone
+        $clone = Copy-ZioskWorkflowRequestForNamedProfile -Profile "Setup" -Request $Request
+        $plan = Resolve-ZioskWorkflowNamedProfile -Profile "Setup" -Request $clone
+        if ($Request.DemoMode) {
+            $plan.Notes = @($plan.Notes) + @(
+                "Legacy Demo switch set mapped to Setup. DemoMode is no longer a profile; it is a settings override. Setup does not merge DemoMode or dining/RN flags."
+            )
+        }
+        return $plan
     }
 
     if ($flags.Count -eq 0) {
-        return Resolve-ZioskWorkflowNamedProfile -Profile "Bootstrap" -Request (Copy-ZioskWorkflowRequestForNamedProfile -Profile "Bootstrap" -Request $Request)
+        return Resolve-ZioskWorkflowNamedProfile -Profile "Boot" -Request (Copy-ZioskWorkflowRequestForNamedProfile -Profile "Boot" -Request $Request)
     }
     if ($flags.Count -eq 1 -and $set.Contains("BuildX86Apks")) {
         return Resolve-ZioskWorkflowNamedProfile -Profile "Build" -Request (Copy-ZioskWorkflowRequestForNamedProfile -Profile "Build" -Request $Request)
@@ -759,10 +717,10 @@ function Resolve-ZioskWorkflowLegacyProfile {
         return Resolve-ZioskWorkflowNamedProfile -Profile "Install" -Request (Copy-ZioskWorkflowRequestForNamedProfile -Profile "Install" -Request $Request)
     }
     if ($flags.Count -eq 1 -and $set.Contains("RestartZapp")) {
-        return Resolve-ZioskWorkflowNamedProfile -Profile "RestartZapp" -Request (Copy-ZioskWorkflowRequestForNamedProfile -Profile "RestartZapp" -Request $Request)
+        return Resolve-ZioskWorkflowNamedProfile -Profile "StartZapp" -Request (Copy-ZioskWorkflowRequestForNamedProfile -Profile "StartZapp" -Request $Request)
     }
     if ($flags.Count -eq 2 -and $set.Contains("InstallX86Apks") -and $set.Contains("RestartZapp")) {
-        Deny-ZioskWorkflowRequest "Do not combine -InstallX86Apks with -RestartZapp. Finish Install first, then invoke -Profile RestartZapp separately."
+        Deny-ZioskWorkflowRequest "Do not combine -InstallX86Apks with -RestartZapp. Finish Install first, then invoke -Profile StartZapp separately."
     }
 
     Deny-ZioskWorkflowRequest ("Ambiguous or incomplete legacy switch mix ({0}). Do not infer a profile from this combination." -f ($flags -join ", "))
@@ -776,6 +734,9 @@ function Resolve-ZioskWorkflowPlan {
 
     $named = [string]$Request.Profile
     if (Test-ZioskWorkflowTextPresent $named) {
+        if ($script:DeprecatedProfiles.ContainsKey($named)) {
+            Deny-ZioskWorkflowRequest $script:DeprecatedProfiles[$named]
+        }
         if ($script:PreferredProfiles -notcontains $named) {
             Deny-ZioskWorkflowRequest "Unknown -Profile '$named'."
         }
@@ -795,25 +756,27 @@ function Test-ZioskWorkflowPlanHasStep {
 function ConvertTo-ZioskWorkflowPlanMap {
     param([Parameter(Mandatory = $true)]$Plan)
     return [ordered]@{
-        SCHEMA                      = $Plan.Schema
-        PROFILE                     = $Plan.Profile
-        MODE                        = $Plan.Mode
-        TERMINAL_STATE              = $Plan.TerminalState
-        EFFECTS                     = ($Plan.Effects -join ",")
-        PREREQUISITES               = ($Plan.Prerequisites -join "; ")
-        APPLY_STEPS                 = ($Plan.ApplySteps -join ",")
-        VERIFY_STEPS                = ($Plan.VerifySteps -join ",")
-        RESTART_REQUIRED            = ($(if ($Plan.RestartRequired) { "true" } else { "false" }))
-        REQUIRES_DEVICE             = ($(if ($Plan.RequiresDevice) { "true" } else { "false" }))
-        REQUIRES_DEPOT_ENTRY        = ($(if ($Plan.RequiresDepotEntry) { "true" } else { "false" }))
-        REQUIRES_AVD_LOCK           = ($(if ($Plan.RequiresAvdLock) { "true" } else { "false" }))
-        REQUIRES_HOST_ADB_TOOLS     = ($(if ($Plan.RequiresHostAdbTools) { "true" } else { "false" }))
+        SCHEMA                       = $Plan.Schema
+        PROFILE                      = $Plan.Profile
+        MODE                         = $Plan.Mode
+        TERMINAL_STATE               = $Plan.TerminalState
+        POSSIBLE_TERMINAL_STATES     = ($Plan.PossibleTerminalStates -join ",")
+        EFFECTS                      = ($Plan.Effects -join ",")
+        PREREQUISITES                = ($Plan.Prerequisites -join "; ")
+        APPLY_STEPS                  = ($Plan.ApplySteps -join ",")
+        VERIFY_STEPS                 = ($Plan.VerifySteps -join ",")
+        NOTES                        = ($Plan.Notes -join "; ")
+        RESTART_REQUIRED             = ($(if ($Plan.RestartRequired) { "true" } else { "false" }))
+        REQUIRES_DEVICE              = ($(if ($Plan.RequiresDevice) { "true" } else { "false" }))
+        REQUIRES_DEPOT_ENTRY         = ($(if ($Plan.RequiresDepotEntry) { "true" } else { "false" }))
+        REQUIRES_AVD_LOCK            = ($(if ($Plan.RequiresAvdLock) { "true" } else { "false" }))
+        REQUIRES_HOST_ADB_TOOLS      = ($(if ($Plan.RequiresHostAdbTools) { "true" } else { "false" }))
         REQUIRES_HOST_EMULATOR_TOOLS = ($(if ($Plan.RequiresHostEmulatorTools) { "true" } else { "false" }))
-        MUTATES_DEVICE              = ($(if ($Plan.MutatesDevice) { "true" } else { "false" }))
-        MUTATES_HOST_PROCESSES      = ($(if ($Plan.MutatesHostProcesses) { "true" } else { "false" }))
-        MUTATES_BUILD               = ($(if ($Plan.MutatesBuild) { "true" } else { "false" }))
+        MUTATES_DEVICE               = ($(if ($Plan.MutatesDevice) { "true" } else { "false" }))
+        MUTATES_HOST_PROCESSES       = ($(if ($Plan.MutatesHostProcesses) { "true" } else { "false" }))
+        MUTATES_BUILD                = ($(if ($Plan.MutatesBuild) { "true" } else { "false" }))
         PLAN_ONLY_EXECUTES_MUTATIONS = "false"
-        READY_MEANING               = $Plan.ReadyMeaning
+        READY_MEANING                = $Plan.ReadyMeaning
     }
 }
 
@@ -824,10 +787,12 @@ function ConvertTo-ZioskWorkflowPlanJson {
         profile                   = $Plan.Profile
         mode                      = $Plan.Mode
         terminalState             = $Plan.TerminalState
+        possibleTerminalStates    = @($Plan.PossibleTerminalStates)
         effects                   = @($Plan.Effects)
         prerequisites             = @($Plan.Prerequisites)
         applySteps                = @($Plan.ApplySteps)
         verifySteps               = @($Plan.VerifySteps)
+        notes                     = @($Plan.Notes)
         restartRequired           = [bool]$Plan.RestartRequired
         requiresDevice            = [bool]$Plan.RequiresDevice
         requiresDepotEntry        = [bool]$Plan.RequiresDepotEntry
@@ -862,13 +827,13 @@ function ConvertTo-ZioskWorkflowResultMap {
     )
     $meaning = Get-ZioskWorkflowReadyMeaning -TerminalState $TerminalState
     return [ordered]@{
-        SCHEMA              = $script:WorkflowResultSchema
-        PROFILE             = $Plan.Profile
-        TERMINAL_STATE      = $TerminalState
-        EFFECTS_APPLIED     = ($EffectsApplied -join ",")
-        VERIFICATION        = ($Verification -join "; ")
-        READY_MEANING       = $meaning
-        RESTART_REQUIRED    = ($(if ($Plan.RestartRequired -and $TerminalState -match "restart_required") { "true" } else { "false" }))
+        SCHEMA           = $script:WorkflowResultSchema
+        PROFILE          = $Plan.Profile
+        TERMINAL_STATE   = $TerminalState
+        EFFECTS_APPLIED  = ($EffectsApplied -join ",")
+        VERIFICATION     = ($Verification -join "; ")
+        READY_MEANING    = $meaning
+        RESTART_REQUIRED = ($(if ($TerminalState -match "restart_required") { "true" } else { "false" }))
     }
 }
 
