@@ -1201,15 +1201,121 @@ function Test-DevicePath {
     return ($result.ExitCode -eq 0)
 }
 
+function ConvertFrom-LinuxMountInfoEscapes {
+    param([AllowEmptyString()][string]$Text)
+    if ([string]::IsNullOrEmpty($Text)) {
+        return ""
+    }
+    $map = @{
+        "040" = " "
+        "011" = [string][char]9
+        "012" = [string][char]10
+        "134" = "\"
+    }
+    $sb = New-Object System.Text.StringBuilder
+    $i = 0
+    while ($i -lt $Text.Length) {
+        if ($Text[$i] -eq [char]"\" -and ($i + 3) -lt $Text.Length) {
+            $oct = $Text.Substring($i + 1, 3)
+            if ($map.ContainsKey($oct)) {
+                [void]$sb.Append($map[$oct])
+                $i += 4
+                continue
+            }
+        }
+        [void]$sb.Append($Text[$i])
+        $i++
+    }
+    return $sb.ToString()
+}
+
+function Get-NormalizedLinuxMountTarget {
+    param([AllowEmptyString()][string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        return ""
+    }
+    $p = ConvertFrom-LinuxMountInfoEscapes -Text $Path.Trim()
+    $p = $p -replace "/+", "/"
+    if ($p.Length -gt 1) {
+        $p = $p.TrimEnd("/")
+    }
+    return $p
+}
+
+function ConvertFrom-LinuxMountInfo {
+    param([AllowEmptyString()][string]$Text)
+    $rows = New-Object System.Collections.Generic.List[object]
+    if (-not [string]::IsNullOrEmpty($Text)) {
+        foreach ($line in ($Text -split "`r?`n")) {
+            if ([string]::IsNullOrWhiteSpace($line)) {
+                continue
+            }
+            $tokens = @($line.Trim() -split "\s+")
+            if ($tokens.Count -lt 10) {
+                continue
+            }
+            if ($tokens[0] -notmatch '^\d+$' -or $tokens[1] -notmatch '^\d+$' -or $tokens[2] -notmatch '^\d+:\d+$') {
+                continue
+            }
+            $sep = -1
+            $maxSep = $tokens.Count - 4
+            for ($i = 6; $i -le $maxSep; $i++) {
+                if ($tokens[$i] -eq "-") {
+                    $sep = $i
+                    break
+                }
+            }
+            if ($sep -lt 0) {
+                continue
+            }
+            $mountPoint = Get-NormalizedLinuxMountTarget -Path $tokens[4]
+            if (-not $mountPoint) {
+                continue
+            }
+            $rows.Add([pscustomobject]@{
+                    MountId     = $tokens[0]
+                    ParentId    = $tokens[1]
+                    Device      = $tokens[2]
+                    Root        = ConvertFrom-LinuxMountInfoEscapes -Text $tokens[3]
+                    MountPoint  = $mountPoint
+                    Options     = $tokens[5]
+                    FsType      = $tokens[$sep + 1]
+                    MountSource = $tokens[$sep + 2]
+                }) | Out-Null
+        }
+    }
+    return [pscustomobject]@{
+        Rows       = $rows
+        ValidCount = [int]$rows.Count
+    }
+}
+
+function Get-LinuxMountInfoTargetCount {
+    param(
+        [AllowEmptyString()][string]$Text,
+        [Parameter(Mandatory = $true)][string]$Target
+    )
+    $parsed = ConvertFrom-LinuxMountInfo -Text $Text
+    if ($null -eq $parsed -or [int]$parsed.ValidCount -le 0) {
+        Write-Fail "Could not parse mountinfo for $Target. Output: $Text"
+    }
+    $want = Get-NormalizedLinuxMountTarget -Path $Target
+    if (-not $want) {
+        Write-Fail "Mount count target is empty."
+    }
+    $count = 0
+    foreach ($row in $parsed.Rows) {
+        if ([string]::Equals([string]$row.MountPoint, $want, [System.StringComparison]::Ordinal)) {
+            $count++
+        }
+    }
+    return [int]$count
+}
+
 function Get-DeviceMountCount {
     param([Parameter(Mandatory = $true)][string]$Target)
-    $awk = '$5=="' + $Target + '"{c++} END{print "COUNT:" (c+0)}'
-    $out = (Invoke-AdbOutput -AdbArgs @("shell", "awk", $awk, "/proc/self/mountinfo") -Context "mount count $Target" -AllowedExitCodes @(0, 1)).Trim()
-    $m = [regex]::Match($out, "COUNT:(\d+)")
-    if (-not $m.Success) {
-        Write-Fail "Could not parse mount count for $Target. Output: $out"
-    }
-    return [int]$m.Groups[1].Value
+    $result = Invoke-AdbAdapter -AdbArgs @("shell", "cat", "/proc/self/mountinfo") -Context "cat /proc/self/mountinfo"
+    return (Get-LinuxMountInfoTargetCount -Text $result.Output -Target $Target)
 }
 
 function Get-ZioskRestaurantTopology {

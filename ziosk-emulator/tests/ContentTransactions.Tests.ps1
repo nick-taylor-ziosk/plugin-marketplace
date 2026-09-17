@@ -76,6 +76,7 @@ function Reset-TransactionState {
     $script:FakeDfAvailKb = 8000000L
     $script:AdbPlan = New-Object System.Collections.Generic.List[string]
     $script:FakeHook = $null
+    $script:FakeMountInfoText = $null
     $script:FakeBindFailsLeft = 0
     $script:DepotEntry = $null
     $script:DepotRoot = "C:\system_depot"
@@ -408,6 +409,32 @@ function Get-FakeMountCount([string]$Target) {
     return @($script:FakeMounts | Where-Object { (Normalize-FakePath $_.Target) -eq $t }).Count
 }
 
+function ConvertTo-FakeMountInfoEscape([string]$Path) {
+    $p = [string]$Path
+    $p = $p.Replace("\", "\134")
+    $p = $p.Replace(" ", "\040")
+    $p = $p.Replace([string][char]9, "\011")
+    $p = $p.Replace([string][char]10, "\012")
+    return $p
+}
+
+function Get-FakeMountInfoText {
+    if ($null -ne $script:FakeMountInfoText) {
+        return [string]$script:FakeMountInfoText
+    }
+    $lines = New-Object System.Collections.Generic.List[string]
+    [void]$lines.Add("16 1 8:1 / / rw shared:1 - ext4 /dev/root rw")
+    [void]$lines.Add("23 16 8:1 /data /data rw shared:1 - ext4 /dev/sda1 rw")
+    $id = 100
+    foreach ($m in @($script:FakeMounts)) {
+        $id++
+        $target = ConvertTo-FakeMountInfoEscape (Normalize-FakePath $m.Target)
+        $source = ConvertTo-FakeMountInfoEscape (Normalize-FakePath $m.Source)
+        [void]$lines.Add("$id 23 8:1 / $target rw - ext4 $source rw")
+    }
+    return (($lines -join "`n") + "`n")
+}
+
 function Invoke-FakeShell {
     param([string[]]$ShellArgs)
     $joined = $ShellArgs -join " "
@@ -485,14 +512,8 @@ function Invoke-FakeShell {
         }
         return [pscustomobject]@{ ExitCode = 0; Output = "FILE:content/home.txt`nSPOT:OK`n" }
     }
-    if ($ShellArgs[0] -eq "awk") {
-        $target = ""
-        $m = [regex]::Match($joined, '\$5=="([^"]+)"')
-        if ($m.Success) {
-            $target = $m.Groups[1].Value
-        }
-        $count = Get-FakeMountCount $target
-        return [pscustomobject]@{ ExitCode = 0; Output = "COUNT:$count`n" }
+    if ($joined -eq "cat /proc/self/mountinfo" -or ($ShellArgs[0] -eq "cat" -and $ShellArgs.Count -ge 2 -and (Normalize-FakePath $ShellArgs[1]) -eq "/proc/self/mountinfo")) {
+        return [pscustomobject]@{ ExitCode = 0; Output = (Get-FakeMountInfoText) }
     }
     if ($ShellArgs[0] -eq "mkdir") {
         $paths = @()
@@ -722,6 +743,102 @@ Assert-True -Condition ($activateSrc -match "Invoke-ZioskManagedSwap") -Name "re
 $settingsSrc = ${function:Push-DevSettingsIfRequested}.ToString()
 $exportSrc = ${function:Export-DeveloperSettingsXml}.ToString()
 Assert-True -Condition ($exportSrc -match "XmlWriter" -and $settingsSrc -match "ziosk-devsettings-" -and $settingsSrc -match "finally") -Name "settings use XmlWriter, run-unique temps, and finally cleanup"
+
+$mountCountSrc = ${function:Get-DeviceMountCount}.ToString()
+Assert-True -Condition ($mountCountSrc -notmatch "awk" -and $mountCountSrc -match 'cat", "/proc/self/mountinfo"') -Name "mount count cats mountinfo instead of remote awk"
+Assert-True -Condition (${function:Get-LinuxMountInfoTargetCount}.ToString() -match "Could not parse mountinfo") -Name "mountinfo parser fails closed when no valid rows"
+
+$mountBaseline = @"
+16 1 8:1 / / rw shared:1 - ext4 /dev/root rw
+23 16 8:1 /data /data rw shared:1 - ext4 /dev/sda1 rw
+"@
+$mountOne = @"
+$mountBaseline
+80 23 0:32 / /data/media/0/ziosk rw shared:1 - sdcardfs /data/ziosk rw
+"@
+$mountStacked = @"
+$mountOne
+81 23 0:32 / /data/media/0/ziosk rw shared:1 - sdcardfs /data/ziosk rw
+"@
+$mountPrefix = @"
+$mountOne
+90 23 8:1 / /data/media/0/ziosk/content rw - ext4 /dev/sda1 rw
+91 23 8:1 / /data/media/0/ziosk-extra rw - ext4 /dev/sda1 rw
+"@
+$mountEscaped = @"
+$mountBaseline
+92 23 8:1 / /mnt/zio\040sk rw - ext4 /dev/sda1 rw
+93 23 8:1 / /mnt/zio\011sk rw - ext4 /dev/sda1 rw
+94 23 8:1 / /mnt/zio\012sk rw - ext4 /dev/sda1 rw
+95 23 8:1 / /mnt/zio\134sk rw - ext4 /dev/sda1 rw
+96 23 8:1 / /data/media/0/ziosk\040extra rw - ext4 /dev/sda1 rw
+"@
+$mountMalformed = @"
+not a mount line
+COUNT:0
+36 35
+`$5=="/data/media/0/ziosk"{c++} END{print "COUNT:" (c+0)}
+"@
+$mountMixed = @"
+garbage
+$mountOne
+too few fields
+"@
+
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountBaseline -Target "/data/media/0/ziosk") -eq 0) -Name "valid mountinfo with no target rows reports 0"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountOne -Target "/data/media/0/ziosk") -eq 1) -Name "one exact target mount reports 1"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountOne -Target "/data/media/0/Ziosk") -eq 0) -Name "case-differing Ziosk target does not match ziosk mountpoint"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountStacked -Target "/data/media/0/ziosk") -eq 2) -Name "stacked exact target mounts report 2"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountPrefix -Target "/data/media/0/ziosk") -eq 1) -Name "prefix and sibling paths do not count as the target"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target "/mnt/zio sk") -eq 1) -Name "octal space escape decodes for exact match"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target ("/mnt/zio" + [string][char]9 + "sk")) -eq 1) -Name "octal tab escape decodes for exact match"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target ("/mnt/zio" + [string][char]10 + "sk")) -eq 1) -Name "octal newline escape decodes for exact match"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target "/mnt/zio\sk") -eq 1) -Name "octal backslash escape decodes for exact match"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target "/data/media/0/ziosk") -eq 0) -Name "escaped sibling mountpoint does not match the unescaped target"
+Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountMixed -Target "/data/media/0/ziosk") -eq 1) -Name "malformed unrelated lines are ignored when valid rows exist"
+Assert-Throws -Action { Get-LinuxMountInfoTargetCount -Text $mountMalformed -Target "/data/media/0/ziosk" | Out-Null } -Match "Could not parse mountinfo" -Name "malformed-only mountinfo fails closed"
+Assert-Throws -Action { Get-LinuxMountInfoTargetCount -Text "" -Target "/data/media/0/ziosk" | Out-Null } -Match "Could not parse mountinfo" -Name "empty mountinfo fails closed"
+Assert-Throws -Action { Get-LinuxMountInfoTargetCount -Text "   `n`n" -Target "/data/media/0/ziosk" | Out-Null } -Match "Could not parse mountinfo" -Name "whitespace-only mountinfo fails closed"
+
+Reset-TransactionState
+Set-TransactionAdb
+Seed-MissingLive
+Pin-TestAvd
+Assert-True -Condition ((Get-DeviceMountCount -Target "/data/media/0/ziosk") -eq 0) -Name "device mount count is 0 when bind is absent"
+Assert-True -Condition (Test-PlanMatches "-s emulator-5556 shell cat /proc/self/mountinfo") -Name "device mount count uses pinned serial cat of mountinfo"
+
+Reset-TransactionState
+Set-TransactionAdb
+Seed-RealDirectoryLive
+Pin-TestAvd
+Assert-True -Condition ((Get-DeviceMountCount -Target "/data/media/0/ziosk") -eq 1) -Name "device mount count is 1 for a single bind"
+
+Reset-TransactionState
+Set-TransactionAdb
+Seed-RealDirectoryLive
+Pin-TestAvd
+[void]$script:FakeMounts.Add([pscustomobject]@{ Source = "/data/ziosk"; Target = "/data/media/0/ziosk" })
+Assert-True -Condition ((Get-DeviceMountCount -Target "/data/media/0/ziosk") -eq 2) -Name "device mount count is 2 for stacked binds"
+
+Reset-TransactionState
+Set-TransactionAdb
+Seed-MissingLive
+Pin-TestAvd
+[void]$script:FakeMounts.Add([pscustomobject]@{ Source = "/data/ziosk"; Target = "/data/media/0/ziosk/content" })
+[void]$script:FakeMounts.Add([pscustomobject]@{ Source = "/data/ziosk"; Target = "/data/media/0/ziosk-extra" })
+Assert-True -Condition ((Get-DeviceMountCount -Target "/data/media/0/ziosk") -eq 0) -Name "device mount count ignores prefix and sibling bind targets"
+
+Reset-TransactionState
+Set-TransactionAdb
+Pin-TestAvd
+$script:FakeHook = {
+    param($joined, $args)
+    if ($joined -match "cat /proc/self/mountinfo") {
+        return [pscustomobject]@{ ExitCode = 1; Output = "cat: /proc/self/mountinfo: No such file or directory`n" }
+    }
+    return $null
+}
+Assert-Throws -Action { Get-DeviceMountCount -Target "/data/media/0/ziosk" | Out-Null } -Match "failed with exit 1" -Name "device mount count fails closed when cat mountinfo fails"
 
 Reset-TransactionState
 Set-TransactionAdb
