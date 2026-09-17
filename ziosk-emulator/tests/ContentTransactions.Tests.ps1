@@ -76,7 +76,6 @@ function Reset-TransactionState {
     $script:FakeDfAvailKb = 8000000L
     $script:AdbPlan = New-Object System.Collections.Generic.List[string]
     $script:FakeHook = $null
-    $script:FakeMountInfoText = $null
     $script:FakeBindFailsLeft = 0
     $script:DepotEntry = $null
     $script:DepotRoot = "C:\system_depot"
@@ -137,13 +136,20 @@ function Ensure-FakeDir([string]$Path) {
 function Resolve-FakePath {
     param(
         [string]$Path,
-        [switch]$Follow
+        [switch]$Follow,
+        [int]$Depth = 0
     )
     $p = Normalize-FakePath $Path
+    if ($Depth -gt 8) {
+        return $p
+    }
     if ($p -eq "/sdcard/ziosk" -or $p.StartsWith("/sdcard/ziosk/")) {
         $p = "/data/media/0/ziosk" + $p.Substring("/sdcard/ziosk".Length)
     }
     foreach ($m in @($script:FakeMounts.ToArray())) {
+        if ($m.Kind -eq "native" -or $m.Kind -eq "unknown") {
+            continue
+        }
         $t = Normalize-FakePath $m.Target
         if ($p -eq $t -or $p.StartsWith("$t/")) {
             $p = (Normalize-FakePath ($m.Source + $p.Substring($t.Length)))
@@ -161,7 +167,7 @@ function Resolve-FakePath {
                     $target = "/" + $target
                 }
                 $rest = $p.Substring($acc.Length)
-                return (Resolve-FakePath -Path ($target + $rest) -Follow)
+                return (Resolve-FakePath -Path ($target + $rest) -Follow -Depth ($Depth + 1))
             }
         }
     }
@@ -409,32 +415,6 @@ function Get-FakeMountCount([string]$Target) {
     return @($script:FakeMounts | Where-Object { (Normalize-FakePath $_.Target) -eq $t }).Count
 }
 
-function ConvertTo-FakeMountInfoEscape([string]$Path) {
-    $p = [string]$Path
-    $p = $p.Replace("\", "\134")
-    $p = $p.Replace(" ", "\040")
-    $p = $p.Replace([string][char]9, "\011")
-    $p = $p.Replace([string][char]10, "\012")
-    return $p
-}
-
-function Get-FakeMountInfoText {
-    if ($null -ne $script:FakeMountInfoText) {
-        return [string]$script:FakeMountInfoText
-    }
-    $lines = New-Object System.Collections.Generic.List[string]
-    [void]$lines.Add("16 1 8:1 / / rw shared:1 - ext4 /dev/root rw")
-    [void]$lines.Add("23 16 8:1 /data /data rw shared:1 - ext4 /dev/sda1 rw")
-    $id = 100
-    foreach ($m in @($script:FakeMounts)) {
-        $id++
-        $target = ConvertTo-FakeMountInfoEscape (Normalize-FakePath $m.Target)
-        $source = ConvertTo-FakeMountInfoEscape (Normalize-FakePath $m.Source)
-        [void]$lines.Add("$id 23 8:1 / $target rw - ext4 $source rw")
-    }
-    return (($lines -join "`n") + "`n")
-}
-
 function Invoke-FakeShell {
     param([string[]]$ShellArgs)
     $joined = $ShellArgs -join " "
@@ -495,12 +475,6 @@ function Invoke-FakeShell {
         }
         return [pscustomobject]@{ ExitCode = 1; Output = "stat: bad format`n" }
     }
-    if ($joined -match "stat -L -c %i /data/ziosk") {
-        $a = (Get-FakeNode -Path "/data/ziosk" -Follow).Inode
-        $b = (Get-FakeNode -Path "/data/media/0/ziosk" -Follow).Inode
-        $c = (Get-FakeNode -Path "/sdcard/ziosk" -Follow).Inode
-        return [pscustomobject]@{ ExitCode = 0; Output = "$a`n$b`n$c`n" }
-    }
     if ($joined -match "find -L /data/ziosk/content" -or $joined -match "SPOT:") {
         $files = @(Get-FakeChildren "/data/ziosk/content" | Where-Object { $script:FakeFs[$_].Kind -eq "file" })
         if ($files.Count -lt 1) {
@@ -511,9 +485,6 @@ function Invoke-FakeShell {
             return [pscustomobject]@{ ExitCode = 0; Output = "FILE:`nSPOT:EMPTY`n" }
         }
         return [pscustomobject]@{ ExitCode = 0; Output = "FILE:content/home.txt`nSPOT:OK`n" }
-    }
-    if ($joined -eq "cat /proc/self/mountinfo" -or ($ShellArgs[0] -eq "cat" -and $ShellArgs.Count -ge 2 -and (Normalize-FakePath $ShellArgs[1]) -eq "/proc/self/mountinfo")) {
-        return [pscustomobject]@{ ExitCode = 0; Output = (Get-FakeMountInfoText) }
     }
     if ($ShellArgs[0] -eq "mkdir") {
         $paths = @()
@@ -553,6 +524,10 @@ function Invoke-FakeShell {
         return [pscustomobject]@{ ExitCode = 32; Output = "umount: not mounted`n" }
     }
     if ($ShellArgs[0] -eq "mount") {
+        if ($script:FakeBindFailsLeft -gt 0) {
+            $script:FakeBindFailsLeft--
+            return [pscustomobject]@{ ExitCode = 1; Output = "mount: bind failed`n" }
+        }
         $src = $ShellArgs[-2]
         $dst = $ShellArgs[-1]
         [void]$script:FakeMounts.Add([pscustomobject]@{ Source = (Normalize-FakePath $src); Target = (Normalize-FakePath $dst) })
@@ -737,108 +712,116 @@ Assert-True -Condition ($pushSrc -notmatch "wipe leftover" -and $pushSrc -match 
 Assert-True -Condition ($pushSrc -notmatch "rm -rf /data/ziosk/content") -Name "restaurant deploy does not rm live content"
 
 $activateSrc = ${function:Invoke-ZioskRestaurantActivate}.ToString()
-Assert-True -Condition ($activateSrc -notmatch "Dismount-ZioskMediaBind") -Name "restaurant activation does not tear down the root bind"
+$undoSrc = ${function:Undo-ZioskRestaurantActivate}.ToString()
+$startSrc = [System.IO.File]::ReadAllText($StartScript)
+$identitySrc = ${function:Get-ZioskFollowedRootsIdentity}.ToString()
+$statSrc = ${function:Get-DeviceStatFormat}.ToString()
+Assert-True -Condition ($activateSrc -notmatch "umount" -and $activateSrc -notmatch "Mount-ZioskMediaBind" -and $activateSrc -notmatch "Ensure-ContentBindMount") -Name "restaurant activation does not touch the root bind"
+Assert-True -Condition ($undoSrc -notmatch "umount" -and $undoSrc -notmatch "Mount-ZioskMediaBind") -Name "restaurant rollback does not touch the root bind"
 Assert-True -Condition ($activateSrc -match "Invoke-ZioskManagedSwap") -Name "restaurant activation swaps managed paths individually"
+Assert-True -Condition ($startSrc -notmatch '(?i)\bumount\b') -Name "content setup has no umount"
+Assert-True -Condition ($startSrc -notmatch "mountinfo") -Name "content setup has no mountinfo parser"
+Assert-True -Condition ([string]::IsNullOrEmpty(${function:Dismount-ZioskMediaBind})) -Name "Dismount-ZioskMediaBind is removed"
+Assert-True -Condition ($identitySrc -match 'Format "%i"' -and $identitySrc -match 'Format "%d"' -and $identitySrc -notmatch '%i %d') -Name "identity uses separate %i and %d stats"
+Assert-True -Condition ($statSrc -match "must not contain spaces") -Name "stat helper rejects spaced remote arguments"
 
 $settingsSrc = ${function:Push-DevSettingsIfRequested}.ToString()
 $exportSrc = ${function:Export-DeveloperSettingsXml}.ToString()
 Assert-True -Condition ($exportSrc -match "XmlWriter" -and $settingsSrc -match "ziosk-devsettings-" -and $settingsSrc -match "finally") -Name "settings use XmlWriter, run-unique temps, and finally cleanup"
 
-$mountCountSrc = ${function:Get-DeviceMountCount}.ToString()
-Assert-True -Condition ($mountCountSrc -notmatch "awk" -and $mountCountSrc -match 'cat", "/proc/self/mountinfo"') -Name "mount count cats mountinfo instead of remote awk"
-Assert-True -Condition (${function:Get-LinuxMountInfoTargetCount}.ToString() -match "Could not parse mountinfo") -Name "mountinfo parser fails closed when no valid rows"
-
-$mountBaseline = @"
-16 1 8:1 / / rw shared:1 - ext4 /dev/root rw
-23 16 8:1 /data /data rw shared:1 - ext4 /dev/sda1 rw
-"@
-$mountOne = @"
-$mountBaseline
-80 23 0:32 / /data/media/0/ziosk rw shared:1 - sdcardfs /data/ziosk rw
-"@
-$mountStacked = @"
-$mountOne
-81 23 0:32 / /data/media/0/ziosk rw shared:1 - sdcardfs /data/ziosk rw
-"@
-$mountPrefix = @"
-$mountOne
-90 23 8:1 / /data/media/0/ziosk/content rw - ext4 /dev/sda1 rw
-91 23 8:1 / /data/media/0/ziosk-extra rw - ext4 /dev/sda1 rw
-"@
-$mountEscaped = @"
-$mountBaseline
-92 23 8:1 / /mnt/zio\040sk rw - ext4 /dev/sda1 rw
-93 23 8:1 / /mnt/zio\011sk rw - ext4 /dev/sda1 rw
-94 23 8:1 / /mnt/zio\012sk rw - ext4 /dev/sda1 rw
-95 23 8:1 / /mnt/zio\134sk rw - ext4 /dev/sda1 rw
-96 23 8:1 / /data/media/0/ziosk\040extra rw - ext4 /dev/sda1 rw
-"@
-$mountMalformed = @"
-not a mount line
-COUNT:0
-36 35
-`$5=="/data/media/0/ziosk"{c++} END{print "COUNT:" (c+0)}
-"@
-$mountMixed = @"
-garbage
-$mountOne
-too few fields
-"@
-
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountBaseline -Target "/data/media/0/ziosk") -eq 0) -Name "valid mountinfo with no target rows reports 0"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountOne -Target "/data/media/0/ziosk") -eq 1) -Name "one exact target mount reports 1"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountOne -Target "/data/media/0/Ziosk") -eq 0) -Name "case-differing Ziosk target does not match ziosk mountpoint"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountStacked -Target "/data/media/0/ziosk") -eq 2) -Name "stacked exact target mounts report 2"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountPrefix -Target "/data/media/0/ziosk") -eq 1) -Name "prefix and sibling paths do not count as the target"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target "/mnt/zio sk") -eq 1) -Name "octal space escape decodes for exact match"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target ("/mnt/zio" + [string][char]9 + "sk")) -eq 1) -Name "octal tab escape decodes for exact match"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target ("/mnt/zio" + [string][char]10 + "sk")) -eq 1) -Name "octal newline escape decodes for exact match"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target "/mnt/zio\sk") -eq 1) -Name "octal backslash escape decodes for exact match"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountEscaped -Target "/data/media/0/ziosk") -eq 0) -Name "escaped sibling mountpoint does not match the unescaped target"
-Assert-True -Condition ((Get-LinuxMountInfoTargetCount -Text $mountMixed -Target "/data/media/0/ziosk") -eq 1) -Name "malformed unrelated lines are ignored when valid rows exist"
-Assert-Throws -Action { Get-LinuxMountInfoTargetCount -Text $mountMalformed -Target "/data/media/0/ziosk" | Out-Null } -Match "Could not parse mountinfo" -Name "malformed-only mountinfo fails closed"
-Assert-Throws -Action { Get-LinuxMountInfoTargetCount -Text "" -Target "/data/media/0/ziosk" | Out-Null } -Match "Could not parse mountinfo" -Name "empty mountinfo fails closed"
-Assert-Throws -Action { Get-LinuxMountInfoTargetCount -Text "   `n`n" -Target "/data/media/0/ziosk" | Out-Null } -Match "Could not parse mountinfo" -Name "whitespace-only mountinfo fails closed"
-
 Reset-TransactionState
 Set-TransactionAdb
-Seed-MissingLive
 Pin-TestAvd
-Assert-True -Condition ((Get-DeviceMountCount -Target "/data/media/0/ziosk") -eq 0) -Name "device mount count is 0 when bind is absent"
-Assert-True -Condition (Test-PlanMatches "-s emulator-5556 shell cat /proc/self/mountinfo") -Name "device mount count uses pinned serial cat of mountinfo"
+Assert-Throws -Action { Get-DeviceStatFormat -Path "/data/ziosk" -Format "%i %d" -Follow | Out-Null } -Match "must not contain spaces" -Name "stat helper rejects combined inode/device format"
 
 Reset-TransactionState
 Set-TransactionAdb
-Seed-RealDirectoryLive
+Seed-EmulatedSymlinkLive
 Pin-TestAvd
-Assert-True -Condition ((Get-DeviceMountCount -Target "/data/media/0/ziosk") -eq 1) -Name "device mount count is 1 for a single bind"
+$script:AdbPlan.Clear()
+$id = Get-ZioskFollowedRootsIdentity
+Assert-True -Condition ($id.Ok -and $id.Unified) -Name "emulated symlink reports unified inode and device"
+$iCalls = @($script:AdbPlan | Where-Object { $_ -match "stat -L -c %i " }).Count
+$dCalls = @($script:AdbPlan | Where-Object { $_ -match "stat -L -c %d " }).Count
+Assert-True -Condition ($iCalls -eq 3 -and $dCalls -eq 3) -Name "identity issues three %i and three %d stats"
+Assert-True -Condition (-not (Test-PlanMatches "stat -L -c %i %d") -and -not (Test-PlanMatches "mountinfo")) -Name "identity uses no combined format and no mountinfo"
+$topo = Get-ZioskRestaurantTopology
+Assert-True -Condition ($topo.Kind -eq "EmulatedSymlink") -Name "matching emulated symlink is EmulatedSymlink"
+$script:AdbPlan.Clear()
+Ensure-ContentBindMount
+Assert-True -Condition (-not (Test-PlanMatches "umount")) -Name "unified EmulatedSymlink issues no umount"
+Assert-True -Condition (-not (Test-PlanMatches "mount --bind")) -Name "unified EmulatedSymlink issues no bind"
 
 Reset-TransactionState
 Set-TransactionAdb
-Seed-RealDirectoryLive
-Pin-TestAvd
-[void]$script:FakeMounts.Add([pscustomobject]@{ Source = "/data/ziosk"; Target = "/data/media/0/ziosk" })
-Assert-True -Condition ((Get-DeviceMountCount -Target "/data/media/0/ziosk") -eq 2) -Name "device mount count is 2 for stacked binds"
-
-Reset-TransactionState
-Set-TransactionAdb
-Seed-MissingLive
-Pin-TestAvd
-[void]$script:FakeMounts.Add([pscustomobject]@{ Source = "/data/ziosk"; Target = "/data/media/0/ziosk/content" })
-[void]$script:FakeMounts.Add([pscustomobject]@{ Source = "/data/ziosk"; Target = "/data/media/0/ziosk-extra" })
-Assert-True -Condition ((Get-DeviceMountCount -Target "/data/media/0/ziosk") -eq 0) -Name "device mount count ignores prefix and sibling bind targets"
-
-Reset-TransactionState
-Set-TransactionAdb
+Seed-EmulatedSymlinkLive
 Pin-TestAvd
 $script:FakeHook = {
     param($joined, $args)
-    if ($joined -match "cat /proc/self/mountinfo") {
-        return [pscustomobject]@{ ExitCode = 1; Output = "cat: /proc/self/mountinfo: No such file or directory`n" }
+    if ($joined -match "stat -L -c %i /sdcard/ziosk") {
+        return [pscustomobject]@{ ExitCode = 0; Output = "1`n" }
+    }
+    if ($joined -match "stat -L -c %d /sdcard/ziosk") {
+        return [pscustomobject]@{ ExitCode = 0; Output = "99`n" }
     }
     return $null
 }
-Assert-Throws -Action { Get-DeviceMountCount -Target "/data/media/0/ziosk" | Out-Null } -Match "failed with exit 1" -Name "device mount count fails closed when cat mountinfo fails"
+$script:AdbPlan.Clear()
+$topo = Get-ZioskRestaurantTopology
+Assert-True -Condition ($topo.Kind -eq "Unsupported" -and $topo.Reason -match "inode/device mismatch") -Name "symlink inode/device mismatch is unsupported"
+Assert-Throws -Action { Ensure-ContentBindMount } -Match "inode/device mismatch" -Name "symlink mismatch fails closed"
+Assert-True -Condition (-not (Test-PlanMatches "umount") -and -not (Test-PlanMatches "mount --bind")) -Name "symlink mismatch issues no mount or umount"
+
+Reset-TransactionState
+Set-TransactionAdb
+Seed-RealDirectoryLive
+Pin-TestAvd
+$id = Get-ZioskFollowedRootsIdentity
+Assert-True -Condition ($id.Ok -and $id.Unified) -Name "real directory with existing bind is already unified"
+$script:AdbPlan.Clear()
+Ensure-ContentBindMount
+Assert-True -Condition (-not (Test-PlanMatches "mount --bind")) -Name "unified RealDirectory skips bind"
+Assert-True -Condition (-not (Test-PlanMatches "umount")) -Name "unified RealDirectory issues no umount"
+Assert-True -Condition ((Get-FakeMountCount "/data/media/0/ziosk") -eq 1) -Name "unified RealDirectory leaves the existing bind"
+
+Reset-TransactionState
+Set-TransactionAdb
+Seed-RealDirectoryLive
+$script:FakeMounts.Clear()
+Pin-TestAvd
+$id = Get-ZioskFollowedRootsIdentity
+Assert-True -Condition (-not ($id.Ok -and $id.Unified)) -Name "real directory without bind is not unified"
+$script:AdbPlan.Clear()
+Ensure-ContentBindMount
+$binds = @($script:AdbPlan | Where-Object { $_ -match "mount --bind /data/ziosk /data/media/0/ziosk" })
+Assert-True -Condition ($binds.Count -eq 1) -Name "mismatched RealDirectory issues exactly one bind"
+Assert-True -Condition (-not (Test-PlanMatches "umount")) -Name "mismatched RealDirectory issues no umount"
+$verified = Get-ZioskFollowedRootsIdentity
+Assert-True -Condition ($verified.Ok -and $verified.Unified) -Name "mismatched RealDirectory verifies inode and device after bind"
+
+Reset-TransactionState
+Set-TransactionAdb
+Seed-RealDirectoryLive
+$script:FakeMounts.Clear()
+Pin-TestAvd
+Ensure-ContentBindMount
+$firstBinds = @($script:AdbPlan | Where-Object { $_ -match "mount --bind /data/ziosk /data/media/0/ziosk" }).Count
+Ensure-ContentBindMount
+$secondBinds = @($script:AdbPlan | Where-Object { $_ -match "mount --bind /data/ziosk /data/media/0/ziosk" }).Count
+Assert-True -Condition ($firstBinds -eq 1) -Name "first unify issues one bind"
+Assert-True -Condition ($secondBinds -eq 1) -Name "repeated unify adds no second bind"
+Assert-True -Condition ((Get-FakeMountCount "/data/media/0/ziosk") -eq 1) -Name "repeated unify keeps a single bind"
+
+Reset-TransactionState
+Set-TransactionAdb
+Seed-RealDirectoryLive
+$script:FakeMounts.Clear()
+Pin-TestAvd
+$script:FakeBindFailsLeft = 1
+$script:AdbPlan.Clear()
+Assert-Throws -Action { Ensure-ContentBindMount } -Match "failed with exit 1|bind failed" -Name "bind failure fails closed"
+Assert-True -Condition ((Get-FakeMountCount "/data/media/0/ziosk") -eq 0) -Name "bind failure does not record a bind"
+Assert-True -Condition (-not (Test-PlanMatches "umount")) -Name "bind failure issues no umount"
 
 Reset-TransactionState
 Set-TransactionAdb
@@ -998,19 +981,6 @@ try {
 finally {
     Remove-TempDepot $depot
 }
-
-Reset-TransactionState
-Set-TransactionAdb
-Seed-RealDirectoryLive
-$script:FakeMounts.Clear()
-Pin-TestAvd
-Ensure-ContentBindMount
-$firstBinds = @($script:AdbPlan | Where-Object { $_ -match "mount --bind" }).Count
-Ensure-ContentBindMount
-$secondBinds = @($script:AdbPlan | Where-Object { $_ -match "mount --bind" }).Count
-Assert-True -Condition ($firstBinds -eq 1) -Name "first unify issues one bind"
-Assert-True -Condition ($secondBinds -eq 1) -Name "rerun does not stack bind mounts"
-Assert-True -Condition ((Get-FakeMountCount "/data/media/0/ziosk") -eq 1) -Name "rerun mount COUNT stays 1"
 
 Reset-TransactionState
 Set-TransactionAdb

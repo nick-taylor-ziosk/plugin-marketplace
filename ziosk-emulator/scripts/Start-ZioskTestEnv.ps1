@@ -1183,6 +1183,9 @@ function Get-DeviceStatFormat {
         [Parameter(Mandatory = $true)][string]$Format,
         [switch]$Follow
     )
+    if ($Format -match '\s|;|&|\||\$|`' -or $Path -match '\s|;|&|\||\$|`') {
+        Write-Fail "stat arguments must not contain spaces or shell expressions (format='$Format' path='$Path')."
+    }
     $args = @("shell", "stat")
     if ($Follow) {
         $args += "-L"
@@ -1201,121 +1204,46 @@ function Test-DevicePath {
     return ($result.ExitCode -eq 0)
 }
 
-function ConvertFrom-LinuxMountInfoEscapes {
-    param([AllowEmptyString()][string]$Text)
-    if ([string]::IsNullOrEmpty($Text)) {
-        return ""
-    }
-    $map = @{
-        "040" = " "
-        "011" = [string][char]9
-        "012" = [string][char]10
-        "134" = "\"
-    }
-    $sb = New-Object System.Text.StringBuilder
-    $i = 0
-    while ($i -lt $Text.Length) {
-        if ($Text[$i] -eq [char]"\" -and ($i + 3) -lt $Text.Length) {
-            $oct = $Text.Substring($i + 1, 3)
-            if ($map.ContainsKey($oct)) {
-                [void]$sb.Append($map[$oct])
-                $i += 4
-                continue
+function Get-ZioskFollowedRootsIdentity {
+    $paths = @("/data/ziosk", "/data/media/0/ziosk", "/sdcard/ziosk")
+    $items = New-Object System.Collections.Generic.List[object]
+    foreach ($p in $paths) {
+        $inode = Get-DeviceStatFormat -Path $p -Format "%i" -Follow
+        $device = Get-DeviceStatFormat -Path $p -Format "%d" -Follow
+        if ($inode -notmatch '^\d+$' -or $device -notmatch '^\d+$') {
+            return [pscustomobject]@{
+                Ok      = $false
+                Unified = $false
+                Items   = $items
+                Inode   = ""
+                Device  = ""
+                Detail  = "Cannot read followed inode/device for $p. inode='$inode' device='$device'"
             }
         }
-        [void]$sb.Append($Text[$i])
-        $i++
+        $items.Add([pscustomobject]@{
+                Path   = $p
+                Inode  = $inode
+                Device = $device
+            }) | Out-Null
     }
-    return $sb.ToString()
-}
-
-function Get-NormalizedLinuxMountTarget {
-    param([AllowEmptyString()][string]$Path)
-    if ([string]::IsNullOrWhiteSpace($Path)) {
-        return ""
-    }
-    $p = ConvertFrom-LinuxMountInfoEscapes -Text $Path.Trim()
-    $p = $p -replace "/+", "/"
-    if ($p.Length -gt 1) {
-        $p = $p.TrimEnd("/")
-    }
-    return $p
-}
-
-function ConvertFrom-LinuxMountInfo {
-    param([AllowEmptyString()][string]$Text)
-    $rows = New-Object System.Collections.Generic.List[object]
-    if (-not [string]::IsNullOrEmpty($Text)) {
-        foreach ($line in ($Text -split "`r?`n")) {
-            if ([string]::IsNullOrWhiteSpace($line)) {
-                continue
-            }
-            $tokens = @($line.Trim() -split "\s+")
-            if ($tokens.Count -lt 10) {
-                continue
-            }
-            if ($tokens[0] -notmatch '^\d+$' -or $tokens[1] -notmatch '^\d+$' -or $tokens[2] -notmatch '^\d+:\d+$') {
-                continue
-            }
-            $sep = -1
-            $maxSep = $tokens.Count - 4
-            for ($i = 6; $i -le $maxSep; $i++) {
-                if ($tokens[$i] -eq "-") {
-                    $sep = $i
-                    break
-                }
-            }
-            if ($sep -lt 0) {
-                continue
-            }
-            $mountPoint = Get-NormalizedLinuxMountTarget -Path $tokens[4]
-            if (-not $mountPoint) {
-                continue
-            }
-            $rows.Add([pscustomobject]@{
-                    MountId     = $tokens[0]
-                    ParentId    = $tokens[1]
-                    Device      = $tokens[2]
-                    Root        = ConvertFrom-LinuxMountInfoEscapes -Text $tokens[3]
-                    MountPoint  = $mountPoint
-                    Options     = $tokens[5]
-                    FsType      = $tokens[$sep + 1]
-                    MountSource = $tokens[$sep + 2]
-                }) | Out-Null
+    $first = $items[0]
+    $unified = $true
+    foreach ($it in $items) {
+        if (-not [string]::Equals([string]$it.Inode, [string]$first.Inode, [System.StringComparison]::Ordinal) -or
+            -not [string]::Equals([string]$it.Device, [string]$first.Device, [System.StringComparison]::Ordinal)) {
+            $unified = $false
+            break
         }
     }
+    $detail = (($items | ForEach-Object { "$($_.Path) inode=$($_.Inode) dev=$($_.Device)" }) -join "; ")
     return [pscustomobject]@{
-        Rows       = $rows
-        ValidCount = [int]$rows.Count
+        Ok      = $true
+        Items   = $items
+        Unified = [bool]$unified
+        Inode   = $first.Inode
+        Device  = $first.Device
+        Detail  = $detail
     }
-}
-
-function Get-LinuxMountInfoTargetCount {
-    param(
-        [AllowEmptyString()][string]$Text,
-        [Parameter(Mandatory = $true)][string]$Target
-    )
-    $parsed = ConvertFrom-LinuxMountInfo -Text $Text
-    if ($null -eq $parsed -or [int]$parsed.ValidCount -le 0) {
-        Write-Fail "Could not parse mountinfo for $Target. Output: $Text"
-    }
-    $want = Get-NormalizedLinuxMountTarget -Path $Target
-    if (-not $want) {
-        Write-Fail "Mount count target is empty."
-    }
-    $count = 0
-    foreach ($row in $parsed.Rows) {
-        if ([string]::Equals([string]$row.MountPoint, $want, [System.StringComparison]::Ordinal)) {
-            $count++
-        }
-    }
-    return [int]$count
-}
-
-function Get-DeviceMountCount {
-    param([Parameter(Mandatory = $true)][string]$Target)
-    $result = Invoke-AdbAdapter -AdbArgs @("shell", "cat", "/proc/self/mountinfo") -Context "cat /proc/self/mountinfo"
-    return (Get-LinuxMountInfoTargetCount -Text $result.Output -Target $Target)
 }
 
 function Get-ZioskRestaurantTopology {
@@ -1368,8 +1296,8 @@ function Get-ZioskRestaurantTopology {
                 SymlinkTarget   = $linkRaw
             }
         }
-        $mountCount = Get-DeviceMountCount -Target "/data/media/0/ziosk"
-        if ($mountCount -gt 0) {
+        $identity = Get-ZioskFollowedRootsIdentity
+        if (-not $identity.Ok) {
             return [pscustomobject]@{
                 Kind            = "Unsupported"
                 LivePath        = "/data/media/0/ziosk"
@@ -1377,7 +1305,20 @@ function Get-ZioskRestaurantTopology {
                 BindTarget      = $null
                 UsesBind        = $false
                 CanAtomicSwitch = $false
-                Reason          = "Unsafe restaurant topology: /data/ziosk is an emulated-storage symlink but /data/media/0/ziosk is a mount point. Refusing mutation rather than unmounting the live tree."
+                Reason          = "Unsafe restaurant topology: /data/ziosk is an emulated-storage symlink but followed inode/device is unreadable ($($identity.Detail)). Refusing mutation rather than mounting over or unmounting the live tree."
+                DataDeviceId    = $dataDev
+                SymlinkTarget   = $linkRaw
+            }
+        }
+        if (-not $identity.Unified) {
+            return [pscustomobject]@{
+                Kind            = "Unsupported"
+                LivePath        = "/data/media/0/ziosk"
+                StageParent     = ""
+                BindTarget      = $null
+                UsesBind        = $false
+                CanAtomicSwitch = $false
+                Reason          = "Unsafe restaurant topology: /data/ziosk is an emulated-storage symlink but followed inode/device mismatch ($($identity.Detail)). Refusing mutation rather than mounting over or unmounting the live tree."
                 DataDeviceId    = $dataDev
                 SymlinkTarget   = $linkRaw
             }
@@ -1434,40 +1375,38 @@ function Get-ZioskRestaurantTopology {
     }
 }
 
-function Dismount-ZioskMediaBind {
-    $target = "/data/media/0/ziosk"
-    $count = Get-DeviceMountCount -Target $target
-    $attempts = 0
-    while ($count -gt 0) {
-        $attempts++
-        if ($attempts -gt 8) {
-            Write-Fail "Could not unmount $target (still COUNT=$count). Refusing to stack another bind."
-        }
-        $umount = Invoke-AdbAdapter -AdbArgs @("shell", "umount", $target) -Context "umount $target" -AllowedExitCodes @(0, 1, 32)
-        $count = Get-DeviceMountCount -Target $target
-        if ($umount.ExitCode -ne 0 -and $count -gt 0) {
-            Write-Fail "umount $target exited $($umount.ExitCode) and mount COUNT=$count. Output: $($umount.Output)"
-        }
-    }
-    $verified = Get-DeviceMountCount -Target $target
-    if ($verified -ne 0) {
-        Write-Fail "umount verification failed: $target still mounted (COUNT=$verified)."
-    }
-}
-
 function Mount-ZioskMediaBind {
     param([string]$Source = "/data/ziosk")
     $target = "/data/media/0/ziosk"
     Invoke-AdbAdapter -AdbArgs @("shell", "mkdir", "-p", $target) -Context "mkdir bind target" | Out-Null
-    $before = Get-DeviceMountCount -Target $target
-    if ($before -ne 0) {
-        Write-Fail "Refusing bind-mount onto $target because COUNT=$before (would stack)."
-    }
     Invoke-AdbAdapter -AdbArgs @("shell", "mount", "--bind", $Source, $target) -Context "bind $Source -> $target" | Out-Null
-    $after = Get-DeviceMountCount -Target $target
-    if ($after -ne 1) {
-        Write-Fail "bind-mount verification failed: $target COUNT=$after (expected 1)."
+}
+
+function Ensure-ZioskFollowedRootsUnified {
+    param([Parameter(Mandatory = $true)]$Topology)
+    $id = Get-ZioskFollowedRootsIdentity
+    if ($id.Ok -and $id.Unified) {
+        Write-Ok "Content roots already unified ($($id.Detail))"
+        return
     }
+    if ($Topology.Kind -eq "EmulatedSymlink") {
+        Write-Fail "Emulated-symlink topology is not unified ($($id.Detail)). Refusing to mount over or unmount the live tree."
+    }
+    if ($Topology.Kind -eq "Unsupported") {
+        Write-Fail $Topology.Reason
+    }
+    Invoke-AdbAdapter -AdbArgs @("shell", "mkdir", "-p", "/data/ziosk", "/data/media/0/ziosk") -Context "mkdir ziosk roots" | Out-Null
+    $id = Get-ZioskFollowedRootsIdentity
+    if ($id.Ok -and $id.Unified) {
+        Write-Ok "Content roots already unified ($($id.Detail))"
+        return
+    }
+    Mount-ZioskMediaBind -Source "/data/ziosk"
+    $id = Get-ZioskFollowedRootsIdentity
+    if (-not $id.Ok -or -not $id.Unified) {
+        Write-Fail "bind-mount verification failed: followed roots must share one inode and device. $($id.Detail)"
+    }
+    Write-Ok "Established a single content bind ($($id.Detail))"
 }
 
 function Get-DeviceTreeInventory {
@@ -1634,23 +1573,7 @@ function Assert-ZioskManagedPathsRenamable {
 
 function Assert-ZioskRootBindReady {
     param([Parameter(Mandatory = $true)]$Topology)
-    if (-not $Topology.UsesBind) {
-        return
-    }
-    $target = "/data/media/0/ziosk"
-    $count = Get-DeviceMountCount -Target $target
-    if ($count -gt 1) {
-        Write-Fail "Stacked binds detected on $target (COUNT=$count). Refusing restaurant mutation rather than tearing down the live bind."
-    }
-    if ($count -eq 1) {
-        if (-not (Test-ZioskContentRootsUnified)) {
-            Write-Fail "Existing bind on $target is not a unified triple root. Refusing restaurant mutation rather than remounting."
-        }
-        Write-Ok "Existing content bind is healthy (COUNT=1) - leave it in place"
-        return
-    }
-    Mount-ZioskMediaBind -Source "/data/ziosk"
-    Write-Ok "Established a single content bind (was missing)"
+    Ensure-ZioskFollowedRootsUnified -Topology $Topology
 }
 
 function Get-ZioskUnmanagedSentinels {
@@ -1923,10 +1846,9 @@ function Push-DepotEntryIfRequested {
 
 function Assert-TripleContentRoot {
     param([switch]$RequireContent)
-    $after = Invoke-AdbOutput -AdbArgs @("shell", "stat -L -c %i /data/ziosk; stat -L -c %i /data/media/0/ziosk; stat -L -c %i /sdcard/ziosk") -Context "stat content root inodes" -AllowedExitCodes @(0, 1)
-    $inodes = @($after -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match "^\d+$" })
-    if ($inodes.Count -lt 3 -or $inodes[0] -ne $inodes[1] -or $inodes[1] -ne $inodes[2]) {
-        Write-Fail "Followed content roots must share one inode (/data/ziosk, /data/media/0/ziosk, /sdcard/ziosk). stat -L:`n$after"
+    $id = Get-ZioskFollowedRootsIdentity
+    if (-not $id.Ok -or -not $id.Unified) {
+        Write-Fail "Followed content roots must share one inode and device (/data/ziosk, /data/media/0/ziosk, /sdcard/ziosk). $($id.Detail)"
     }
     $probe = Invoke-AdbOutput -AdbArgs @("shell", 'f=$(find -L /data/ziosk/content -type f 2>/dev/null | head -1); if [ -n "$f" ]; then rel=${f#/data/ziosk/}; echo FILE:$rel; if [ -e "/sdcard/ziosk/$rel" ] && [ -e "/data/media/0/ziosk/$rel" ]; then echo SPOT:OK; else echo SPOT:MISS; fi; else echo FILE:; echo SPOT:EMPTY; fi') -Context "content spot-check" -AllowedExitCodes @(0, 1)
     if ($probe -match "SPOT:MISS") {
@@ -1935,44 +1857,28 @@ function Assert-TripleContentRoot {
     if (($RequireContent -or $DepotEntry) -and $probe -match "SPOT:EMPTY") {
         Write-Fail "Dining content tree is empty under /data/ziosk/content. Pass -DepotEntry or load-emulator-content first. Probe:`n$probe"
     }
-    Write-Ok "Followed content root inode $($inodes[0]); spot-check ok"
+    Write-Ok "Followed content root inode $($id.Inode) device $($id.Device); spot-check ok"
     Write-ZioskVerifyFact -Name "bind_unified" -Value "ok"
 }
 
 function Test-ZioskContentRootsUnified {
-    $after = Invoke-AdbOutput -AdbArgs @("shell", "stat -L -c %i /data/ziosk; stat -L -c %i /data/media/0/ziosk; stat -L -c %i /sdcard/ziosk") -Context "stat content root inodes" -AllowedExitCodes @(0, 1)
-    $inodes = @($after -split "`r?`n" | ForEach-Object { $_.Trim() } | Where-Object { $_ -match "^\d+$" })
-    return [bool]($inodes.Count -ge 3 -and $inodes[0] -eq $inodes[1] -and $inodes[1] -eq $inodes[2])
+    $id = Get-ZioskFollowedRootsIdentity
+    return [bool]($id.Ok -and $id.Unified)
 }
 
 function Ensure-ContentBindMount {
     Write-Step "Unify /data/ziosk and /sdcard/ziosk..."
-    Invoke-AdbAdapter -AdbArgs @("shell", "mkdir", "-p", "/data/media/0/ziosk") -Context "mkdir media ziosk" | Out-Null
+    $id = Get-ZioskFollowedRootsIdentity
+    if ($id.Ok -and $id.Unified) {
+        Write-Ok "Content roots already unified ($($id.Detail))"
+        Assert-TripleContentRoot
+        return
+    }
     $topo = Get-ZioskRestaurantTopology
     if ($topo.Kind -eq "Unsupported") {
         Write-Fail $topo.Reason
     }
-    if ($topo.Kind -eq "EmulatedSymlink") {
-        $count = Get-DeviceMountCount -Target "/data/media/0/ziosk"
-        if ($count -gt 0) {
-            Write-Fail "Emulated-symlink topology has bind COUNT=$count on /data/media/0/ziosk. Refusing to stack or unmount the live tree."
-        }
-        Write-Ok "/data/ziosk already symlinks to emulated storage ($($topo.SymlinkTarget))"
-        Assert-TripleContentRoot
-        return
-    }
-    Invoke-AdbAdapter -AdbArgs @("shell", "mkdir", "-p", "/data/ziosk", "/data/media/0/ziosk") -Context "mkdir ziosk roots" | Out-Null
-    $count = Get-DeviceMountCount -Target "/data/media/0/ziosk"
-    if ($count -eq 1 -and (Test-ZioskContentRootsUnified)) {
-        Write-Ok "Content bind already unified (COUNT=1) - skip remount"
-        Assert-TripleContentRoot
-        return
-    }
-    if ($count -gt 1) {
-        Write-Step "Stacked binds detected (COUNT=$count); unmounting to 0 before remount"
-    }
-    Dismount-ZioskMediaBind
-    Mount-ZioskMediaBind -Source "/data/ziosk"
+    Ensure-ZioskFollowedRootsUnified -Topology $topo
     Assert-TripleContentRoot
 }
 
@@ -2532,7 +2438,7 @@ function Show-VerificationSummary {
     $inode = "(unavailable)"
     if (Test-EmulatorPresent) {
         $a11y = (Invoke-AdbOutput -AdbArgs @("shell", "getprop", "debug.ziosk.a11y") -Context "summary getprop a11y" -AllowedExitCodes @(0, 1)).Trim()
-        $inode = (Invoke-AdbOutput -AdbArgs @("shell", "stat -L -c %i /data/ziosk; stat -L -c %i /sdcard/ziosk") -Context "summary inodes" -AllowedExitCodes @(0, 1)).Trim()
+        $inode = (Get-ZioskFollowedRootsIdentity).Detail
     }
     Write-Host "debug.ziosk.a11y: $a11y"
     Write-Host "content inodes /data/ziosk + /sdcard/ziosk:`n$inode"

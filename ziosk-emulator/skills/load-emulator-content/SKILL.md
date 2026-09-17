@@ -106,15 +106,31 @@ Prefer `"<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile LoadContent -Dep
 
 ### 5. Unify dual root
 
-If `readlink /data/ziosk` already points at `sdcard/ziosk` (common on this AVD), do **not** bind-mount. Verify with followed inodes:
+Verify first. Compare followed inode **and** device for `/data/ziosk`, `/data/media/0/ziosk`, and `/sdcard/ziosk` with separate simple ADB calls. Do not classify mount types (sdcardfs/fuse/bind/symlink) and do not `umount`. No remote argument may contain spaces or shell expressions:
 
 ```
-adb -s emulator-5554 shell "stat -L -c %i /data/ziosk; stat -L -c %i /data/media/0/ziosk; stat -L -c %i /sdcard/ziosk"
+adb -s emulator-5554 shell stat -L -c %i /data/ziosk
+adb -s emulator-5554 shell stat -L -c %d /data/ziosk
+adb -s emulator-5554 shell stat -L -c %i /data/media/0/ziosk
+adb -s emulator-5554 shell stat -L -c %d /data/media/0/ziosk
+adb -s emulator-5554 shell stat -L -c %i /sdcard/ziosk
+adb -s emulator-5554 shell stat -L -c %d /sdcard/ziosk
 ```
 
-If `/data/ziosk` is a real directory and the bind is already COUNT=1 and unified, leave it. Establish a single bind only when missing. Do not tear down a healthy root bind merely to switch content subtrees. Do not `umount`/`mount` blindly — stacked binds are a failure.
+If all three roots already share one inode and device, they are unified — leave them alone, however Android achieved that.
 
-Prefer `"<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile LoadContent -DepotEntry <entry>` which chooses symlink vs bind, transacts managed paths only, and rolls back a failed switch.
+If `/data/ziosk` is a supported emulated-storage symlink:
+- matching roots => leave the symlink; no `mount`, no `umount`
+- mismatched or unreadable roots => fail closed; never mount over or unmount a symlink topology
+
+If `/data/ziosk` is a real directory (or missing and created):
+- matching roots => leave unchanged
+- mismatched roots => exactly one `mount --bind /data/ziosk /data/media/0/ziosk`, then require the same inode+device equality
+- bind or verification failure => stop; do not unmount or repair
+
+Repeated runs skip after a successful bind because equality is already true. The restaurant transaction keeps the live root stable and swaps only managed children; it does not touch the bind during activation or rollback.
+
+Prefer `"<plugin-root>\scripts\Start-ZioskTestEnv.ps1" -Profile LoadContent -DepotEntry <entry>` which applies this verify-first contract, transacts managed paths only, and rolls back a failed switch.
 
 Spot-check a home-video file when `content/ssp` exists:
 
@@ -132,7 +148,7 @@ Bind-mount (and nohup / `setenforce 0`) do **not** survive cold boot. Re-run `"<
 
 | Symptom | Cause | Action |
 |---|---|---|
-| `video file that does not exist: /data/ziosk/...` | Content only on `/sdcard/ziosk` or bind missing | Re-run step 5; confirm inode |
+| `video file that does not exist: /data/ziosk/...` | Content only on `/sdcard/ziosk` or bind missing | Re-run step 5; confirm inode and device |
 | Slideshow/home empty after push to `/data/ziosk` only | x86 zApp reads `/sdcard/ziosk/` | Bind is required |
 | `No space left on device` | Full depot / jetstream push | Slim push only; `df /data` |
 | Wrong restaurant after switch | Previous managed paths not switched atomically | Re-run the script; it stages then per-path renames and rolls back a failed switch |
