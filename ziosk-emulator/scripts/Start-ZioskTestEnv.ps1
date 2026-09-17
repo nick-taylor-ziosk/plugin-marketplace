@@ -1122,7 +1122,20 @@ function Start-AvdIfNeeded {
 
 function Ensure-NohupAndSelinux {
     Write-Step "adb root + nohup bind-mount + setenforce 0..."
-    Invoke-AdbAdapter -AdbArgs @("root") -Context "adb root" | Out-Null
+    $rootDeadline = (Get-Date).AddSeconds(30)
+    $rooted = $false
+    while ((Get-Date) -lt $rootDeadline) {
+        $rootResult = Invoke-AdbAdapter -AdbArgs @("root") -Context "adb root" -AllowedExitCodes @(0, 1)
+        if ($rootResult.ExitCode -eq 0) {
+            $rooted = $true
+            break
+        }
+        Write-Step "adb root not ready yet (exit $($rootResult.ExitCode)); retrying in 2s..."
+        Start-Sleep -Seconds 2
+    }
+    if (-not $rooted) {
+        Write-Fail "adb root failed after retries. adbd may not be ready. Output: $($rootResult.Output)"
+    }
     Start-Sleep -Seconds 1
     Wait-PinnedSerialReappear
 
