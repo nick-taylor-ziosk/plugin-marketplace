@@ -10,7 +10,7 @@
     {
       "name": "checkpoint",
       "source": ".",
-      "description": "Preserves durable context in project files before chat compaction or handoff."
+      "description": "Preserves durable context before compaction (/checkpoint) and rehydrates it after (/resume)."
     },
     {
       "name": "ziosk-platform-context",

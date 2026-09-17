@@ -1,10 +1,12 @@
 {
   "name": "checkpoint",
-  "description": "Preserves durable context in project files before chat compaction or handoff.",
-  "version": "0.1.0",
+  "description": "Preserves durable context before compaction and rehydrates it with /resume.",
+  "version": "0.2.0",
   "keywords": [
     "context",
     "handoff",
-    "memory"
+    "memory",
+    "resume",
+    "checkpoint"
   ]
 }

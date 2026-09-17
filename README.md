@@ -21,19 +21,22 @@ git clone "https://dev.azure.com/ziosk/AI%20PlayPen/_git/frontend-plugin-marketp
 
 ### Checkpoint
 
-Checkpoint preserves durable project context before chat compaction or handoff.
+Checkpoint preserves durable project context before chat compaction, then rehydrates it after.
 
-- `/checkpoint` writes durable, effort-scoped context to `.agent-notes/`.
+- `/checkpoint` writes durable, effort-scoped context to `.agent-notes/`, renames the chat tab, and requires `/summarize` then `/resume`.
 - `/checkpoint <focus>` limits the sweep to a specific bucket.
 - `/checkpoint promote <item>` promotes one accepted fact, gotcha, or decision into tracked project documentation.
+- `/resume` reads `AGENTS.md` and `.agent-notes/<effort-key>.md`, binds them as ground truth, renames the chat tab, and continues from Progress → Next.
 
-After installing the Checkpoint plugin, invoke the skill from Agent chat:
+Loop after installing the Checkpoint plugin:
 
 ```text
 /checkpoint
+/summarize
+/resume
 ```
 
-The references to `/resume`, `/summarize`, `/handoff`, and `/loop` are companion workflows and are not bundled with this plugin.
+`/summarize` is a Cursor harness command (not bundled). `/handoff` and `/loop` remain companion workflows and are not bundled with this plugin.
 
 ### Ziosk Platform Context
 
