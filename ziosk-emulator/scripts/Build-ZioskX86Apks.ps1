@@ -66,6 +66,7 @@ $ErrorActionPreference = "Stop"
 $script:BuildZioskX86ApksSkipMain = ($MyInvocation.InvocationName -eq ".") -or $BuildZioskX86ApksSkipMain
 $script:SdkBuildToolsCache = @{}
 $script:BuildToolProcessRunner = $null
+$script:BuildCommandProcessRunner = $null
 $script:BuildAdbRunner = $null
 $script:BuildPinnedSerial = $null
 $script:BuildPinnedTransportId = $null
@@ -324,6 +325,71 @@ function Invoke-BuildToolProcess {
     }
     $p = Start-Process -FilePath $FilePath -ArgumentList $ArgumentList -Wait -PassThru -NoNewWindow
     return [int]$p.ExitCode
+}
+
+function Test-StartProcessCompatibleNpmPath([string]$Path) {
+    if ([string]::IsNullOrWhiteSpace($Path)) {
+        return $false
+    }
+    if (-not [System.IO.File]::Exists($Path)) {
+        return $false
+    }
+    $ext = [System.IO.Path]::GetExtension($Path)
+    return [string]::Equals($ext, ".cmd", [StringComparison]::OrdinalIgnoreCase) -or
+        [string]::Equals($ext, ".exe", [StringComparison]::OrdinalIgnoreCase)
+}
+
+function Resolve-StartProcessNpmCommand {
+    $searched = New-Object System.Collections.Generic.List[string]
+    foreach ($name in @("npm.cmd", "npm.exe")) {
+        $searched.Add("Get-Command $name -CommandType Application")
+        $cmd = Get-Command -Name $name -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+        if ($cmd -and (Test-StartProcessCompatibleNpmPath ([string]$cmd.Source))) {
+            return [string]$cmd.Source
+        }
+    }
+
+    $searched.Add("Get-Command npm")
+    $generic = Get-Command -Name "npm" -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($generic -and $generic.Source) {
+        $source = [string]$generic.Source
+        if (Test-StartProcessCompatibleNpmPath $source) {
+            return $source
+        }
+        $dir = Split-Path -Parent $source
+        foreach ($siblingName in @("npm.cmd", "npm.exe")) {
+            $sibling = Join-Path $dir $siblingName
+            $searched.Add($sibling)
+            if (Test-StartProcessCompatibleNpmPath $sibling) {
+                return $sibling
+            }
+        }
+    }
+
+    Write-Fail ("No Start-Process-compatible npm command found. Searched: {0}." -f ($searched -join ", "))
+}
+
+function Invoke-BuildCommandProcess {
+    param(
+        [Parameter(Mandatory = $true)][string]$FilePath,
+        [Parameter(Mandatory = $true)][string[]]$ArgumentList,
+        [Parameter(Mandatory = $true)][string]$WorkingDirectory
+    )
+    if ($script:BuildCommandProcessRunner) {
+        return [int](& $script:BuildCommandProcessRunner $FilePath $ArgumentList $WorkingDirectory)
+    }
+    $p = Start-Process -FilePath $FilePath -ArgumentList $ArgumentList -WorkingDirectory $WorkingDirectory -Wait -PassThru -NoNewWindow
+    return [int]$p.ExitCode
+}
+
+function Invoke-RnzappNpmCi {
+    param([string]$RepoPath = $RnzappRepo)
+    $npm = Resolve-StartProcessNpmCommand
+    Write-Step "npm ci in $RepoPath"
+    $exit = Invoke-BuildCommandProcess -FilePath $npm -ArgumentList @("ci") -WorkingDirectory $RepoPath
+    if ($exit -ne 0) {
+        Write-Fail "npm ci failed with exit $exit"
+    }
 }
 
 function Move-TrustedFileReplace {
@@ -1751,11 +1817,7 @@ function Build-Rnzapp {
     $pre = Get-SourceInputToolIdentity -Label "rnzapp" -RepoPath $RnzappRepo -JdkHome $Jdk17 -Recipe $recipe -RequiredLockfiles $RnzappRequiredLockfiles -OptionalLockfiles $RnzappOptionalLockfiles
     $nodeModules = Join-Path $RnzappRepo "node_modules"
     if (-not $SkipNpmCi) {
-        Write-Step "npm ci in $RnzappRepo"
-        $npm = Start-Process -FilePath "npm" -ArgumentList @("ci") -WorkingDirectory $RnzappRepo -Wait -PassThru -NoNewWindow
-        if ($npm.ExitCode -ne 0) {
-            Write-Fail "npm ci failed with exit $($npm.ExitCode)"
-        }
+        Invoke-RnzappNpmCi
     }
     elseif (-not (Test-Path $nodeModules)) {
         Write-Fail "-SkipNpmCi set but $nodeModules is missing. Run without -SkipNpmCi."
