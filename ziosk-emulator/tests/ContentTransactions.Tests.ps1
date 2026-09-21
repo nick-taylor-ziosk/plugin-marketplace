@@ -768,9 +768,9 @@ $script:FakeHook = {
 }
 $script:AdbPlan.Clear()
 $topo = Get-ZioskRestaurantTopology
-Assert-True -Condition ($topo.Kind -eq "Unsupported" -and $topo.Reason -match "inode/device mismatch") -Name "symlink inode/device mismatch is unsupported"
-Assert-Throws -Action { Ensure-ContentBindMount } -Match "inode/device mismatch" -Name "symlink mismatch fails closed"
-Assert-True -Condition (-not (Test-PlanMatches "umount") -and -not (Test-PlanMatches "mount --bind")) -Name "symlink mismatch issues no mount or umount"
+Assert-True -Condition ($topo.Kind -eq "EmulatedSymlink") -Name "symlink with sdcardfs virtual inodes is EmulatedSymlink"
+Ensure-ContentBindMount
+Assert-True -Condition (-not (Test-PlanMatches "umount") -and -not (Test-PlanMatches "mount --bind")) -Name "sdcardfs virtual inodes issues no mount or umount"
 
 Reset-TransactionState
 Set-TransactionAdb

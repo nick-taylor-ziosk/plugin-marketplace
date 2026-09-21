@@ -1365,15 +1365,21 @@ function Get-ZioskFollowedRootsIdentity {
             }) | Out-Null
     }
     $first = $items[0]
-    $unified = $true
-    foreach ($it in $items) {
-        if (-not [string]::Equals([string]$it.Inode, [string]$first.Inode, [System.StringComparison]::Ordinal) -or
-            -not [string]::Equals([string]$it.Device, [string]$first.Device, [System.StringComparison]::Ordinal)) {
-            $unified = $false
-            break
-        }
-    }
+    $second = $items[1]
+    $bindUnified = [string]::Equals([string]$first.Inode, [string]$second.Inode, [System.StringComparison]::Ordinal) -and
+        [string]::Equals([string]$first.Device, [string]$second.Device, [System.StringComparison]::Ordinal)
+    $sdcardExists = (Test-DevicePath -Path "/sdcard/ziosk" -Test "-e")
+    $unified = $bindUnified -and $sdcardExists
     $detail = (($items | ForEach-Object { "$($_.Path) inode=$($_.Inode) dev=$($_.Device)" }) -join "; ")
+    if (-not $bindUnified) {
+        $detail = "bind target mismatch: /data/ziosk and /data/media/0/ziosk must share inode+device. $detail"
+    }
+    elseif (-not $sdcardExists) {
+        $detail = "/sdcard/ziosk is not accessible. $detail"
+    }
+    else {
+        $detail = "bind unified ($detail); /sdcard/ziosk accessible (sdcardfs may present different inodes)"
+    }
     return [pscustomobject]@{
         Ok      = $true
         Items   = $items
