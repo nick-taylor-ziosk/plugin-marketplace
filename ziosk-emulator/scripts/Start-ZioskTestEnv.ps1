@@ -1994,9 +1994,21 @@ function Assert-TripleContentRoot {
     if (-not $id.Ok -or -not $id.Unified) {
         Write-Fail "Followed content roots must share one inode and device (/data/ziosk, /data/media/0/ziosk, /sdcard/ziosk). $($id.Detail)"
     }
-    $probe = Invoke-AdbOutput -AdbArgs @("shell", 'f=$(find -L /data/ziosk/content -type f 2>/dev/null | head -1); if [ -n "$f" ]; then rel=${f#/data/ziosk/}; echo FILE:$rel; if [ -e "/sdcard/ziosk/$rel" ] && [ -e "/data/media/0/ziosk/$rel" ]; then echo SPOT:OK; else echo SPOT:MISS; fi; else echo FILE:; echo SPOT:EMPTY; fi') -Context "content spot-check" -AllowedExitCodes @(0, 1)
+    $probeScript = 'f=$(find -L /data/ziosk/content -type f 2>/dev/null | head -1); if [ -n "$f" ]; then rel=${f#/data/ziosk/}; echo FILE:$rel; if [ -e "/sdcard/ziosk/$rel" ] && [ -e "/data/media/0/ziosk/$rel" ]; then echo SPOT:OK; else echo SPOT:MISS; fi; else echo FILE:; echo SPOT:EMPTY; fi'
+    $probe = Invoke-AdbOutput -AdbArgs @("shell", $probeScript) -Context "content spot-check" -AllowedExitCodes @(0, 1)
     if ($probe -match "SPOT:MISS") {
-        Write-Fail "Home/content file exists under /data/ziosk but not on sdcard. Probe:`n$probe"
+        Write-Step "sdcardfs may be caching stale directory listing; dropping caches and retrying..."
+        Invoke-AdbAdapter -AdbArgs @("shell", "echo 3 > /proc/sys/vm/drop_caches") -Context "drop pagecache for sdcardfs" -AllowedExitCodes @(0, 1) | Out-Null
+        Invoke-AdbAdapter -AdbArgs @("shell", "ls /sdcard/ziosk/content/") -Context "force sdcardfs re-read" -AllowedExitCodes @(0, 1) | Out-Null
+        $retryDeadline = (Get-Date).AddSeconds(15)
+        while ((Get-Date) -lt $retryDeadline) {
+            Start-Sleep -Seconds 2
+            $probe = Invoke-AdbOutput -AdbArgs @("shell", $probeScript) -Context "content spot-check retry" -AllowedExitCodes @(0, 1)
+            if ($probe -notmatch "SPOT:MISS") { break }
+        }
+    }
+    if ($probe -match "SPOT:MISS") {
+        Write-Fail "Home/content file exists under /data/ziosk but not on sdcard after cache drop and retries. Probe:`n$probe"
     }
     if (($RequireContent -or $DepotEntry) -and $probe -match "SPOT:EMPTY") {
         Write-Fail "Content tree is empty under /data/ziosk/content. Pass -DepotEntry or load-emulator-content first. Probe:`n$probe"
