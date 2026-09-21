@@ -4441,6 +4441,12 @@ function Invoke-StartZapp {
         Invoke-AdbAdapter -AdbArgs @("logcat", "-c") -Context "logcat -c" | Out-Null
         $script:ScopedLogcat = $true
         Start-ZappLauncher
+        $focus = Get-ForegroundActivityLine
+        if ($focus -match "ReviewPermissionsActivity") {
+            Write-Host "[Start-ZioskTestEnv] Android is showing a permission review dialog after install. Dismiss it on the emulator, then run -Profile StartZapp." -ForegroundColor Yellow
+            $script:ZappRestartStillRequired = $true
+            return
+        }
         Wait-ZActivityForeground -FailurePrefix "After launcher start, foreground is not ZActivity"
         $script:ZappRestartStillRequired = $false
         return
