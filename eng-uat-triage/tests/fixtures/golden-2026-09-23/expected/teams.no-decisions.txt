@@ -1,0 +1,30 @@
+ENG/UAT escalation triage - as of 2026-09-23 19:00 UTC
+Scope: open ENG and UAT tickets in Send To Development, Ready For Regression, or Ready for Deployment.
+Totals: 1 ready to close, 3 waiting on regression or deployment, 0 in flight, 0 not started, 1 umbrella; decision items on 1.
+
+WAITING ON QA REGRESSION
+- QA-5393 (Backlog, UNASSIGNED, STALLED since 2026-09-02) -> UAT-1776 TOGBH - Seats are disappearing in the middle of a check
+  Fix: RNFE-1576 Closed (Fixed), in 8.0.1.27 (released 2026-08-20).
+  Next after QA: CRM-11519, IM-34. CRM-11519 says the fix ships as a setting change.
+- QA-5396 (To Do, UNASSIGNED) -> ENG-704 Field Issue - Digisite device did not successfully swap tables
+  Fix: FE-13687 Closed (Fixed), in 7.2.32.66 (released 2026-08-31).
+  Not linked to ENG-704; found because it names FE-13687. Next after QA: CRM-11601.
+- QA-5410 (Backlog, QA Engineer B) -> ENG-798 Field Issue - STTX0001 - Device Has Flashing Screen
+  Fix: RNFE-1699 Closed (Fixed), in 8.0.1.28 (unreleased, planned 2026-09-17, slipped).
+  No STTX CRM ticket exists yet.
+Jira: https://example.atlassian.net/issues/?jql=key%20in%20(QA-5393%2CQA-5396%2CQA-5410)
+
+WAITING ON DEPLOYMENT
+- CRM-11519 (Backlog, Release Coordinator A, STALLED since 2026-08-24) -> UAT-1776 (after QA-5393)
+- IM-34 (Pending, Implementation Lead A, STALLED since 2026-09-01) -> UAT-1776 (after QA-5393, CRM-11519)
+
+READY TO CLOSE - PLEASE CONFIRM
+- ENG-790 RRAN0387 - Devices did not update: Send To Development -> Closed (confirm first)
+  Fix: PLAT-7741 Closed (Fixed), in zConnect 2.36 (released 2026-09-09), SaaS fix live once released.
+  A 2026-09-09 comment on PLAT-7741 says it is deployed.
+  Confirm: version date conflict PLAT-7741 (resolved 2026-09-11 after zConnect 2.36 shipped 2026-09-09; release notes SDM-1070 file it under Fixed In Release - October 2026); open follow up PLAT-7764 (Backlog).
+Jira: https://example.atlassian.net/issues/?jql=key%20in%20(ENG-790)
+
+UMBRELLA TRACKERS
+- UAT-1476 DRIOG zMini Pilot Feedback (Epic, Program Manager A): all 25 child issues closed (1 declined: DA-711).
+Jira: https://example.atlassian.net/issues/?jql=key%20in%20(UAT-1476)

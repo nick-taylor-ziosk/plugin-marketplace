@@ -1,0 +1,121 @@
+{
+  "as_of": "2026-09-23T19:00:00Z",
+  "captured": "2026-09-23",
+  "variants": [
+    {
+      "name": "no-decisions",
+      "ledger": null,
+      "totals": {
+        "open_escalations": 5,
+        "reported": 4,
+        "umbrellas": 1,
+        "by_tier": {"1": 1, "2": 3, "3": 0, "4": 0}
+      },
+      "cases": {
+        "ENG-704": {
+          "tier": 2,
+          "sub_state": "2A",
+          "recommended_status": "Ready For Regression",
+          "keeps_status": true,
+          "confidence": "medium",
+          "next_gate": "QA-5396",
+          "next_gate_unassigned": true,
+          "gate_chain": ["QA-5396", "CRM-11601"],
+          "gating": ["CRM-11601", "QA-5396"],
+          "discovered": {
+            "QA-5396": ["key-text"],
+            "CRM-11601": ["version-text", "delivery-link"]
+          },
+          "excluded": {
+            "QA-5409": "other-customer: IHOP",
+            "QA-5390": "umbrella QA activity"
+          },
+          "context_includes": ["QA-5390", "QA-5409", "ZROS-124671"],
+          "link_proposals": ["CRM-11601", "QA-5396"],
+          "flags_include": ["unlinked-evidence", "status-note-stale"],
+          "vetoes_include": ["open-in-scope-qa:QA-5396", "open-in-scope-deployment:CRM-11601"],
+          "needs_decision_empty": true,
+          "not_tier": 1
+        },
+        "ENG-790": {
+          "tier": 1,
+          "sub_state": "1B",
+          "recommended_status": "Closed",
+          "keeps_status": false,
+          "confidence": "medium",
+          "next_gate": "confirmation",
+          "gating": ["QA-5388"],
+          "context_includes": ["PLAT-7764", "SDM-1070"],
+          "flags_include": ["version-doubt", "saas-inference"],
+          "needs_decision_prefixes": ["open-follow-up:PLAT-7764", "version-date-conflict:PLAT-7741"]
+        },
+        "ENG-798": {
+          "tier": 2,
+          "sub_state": "2A",
+          "recommended_status": "Ready For Regression",
+          "keeps_status": true,
+          "confidence": "high",
+          "next_gate": "QA-5410",
+          "next_gate_unassigned": false,
+          "gate_chain": ["QA-5410"],
+          "gating": ["QA-5410"],
+          "discovered": {"QA-5410": ["direct-link", "dev-link"]},
+          "context_includes": ["ZROS-125001", "ZROS-125002", "ZROS-125003", "ZROS-125004"],
+          "flags_include": ["missing-deployment-ticket"],
+          "vetoes_include": ["open-in-scope-qa:QA-5410", "slipped-build:RNFE-1699@8.0.1.28"],
+          "needs_decision_empty": true,
+          "not_tier": 1
+        },
+        "UAT-1776": {
+          "tier": 2,
+          "sub_state": "2A",
+          "recommended_status": "Ready For Regression",
+          "keeps_status": true,
+          "confidence": "high",
+          "next_gate": "QA-5393",
+          "next_gate_unassigned": true,
+          "gate_chain": ["QA-5393", "CRM-11519", "IM-34"],
+          "gating": ["CRM-11519", "IM-34", "QA-5393"],
+          "flags_include": ["delivered-via-setting-change"],
+          "needs_decision_empty": true,
+          "not_tier": 1
+        },
+        "UAT-1476": {
+          "tier": 5,
+          "sub_state": "5",
+          "recommended_status": "Owner review",
+          "next_gate": "owner-review",
+          "flags_include": ["all-children-closed"],
+          "umbrella": {
+            "total": 25,
+            "closed": 25,
+            "open": 0,
+            "declined": ["DA-711"],
+            "linked_dev": ["CT-10682"]
+          }
+        }
+      }
+    },
+    {
+      "name": "lead-verdicts",
+      "ledger": "decisions.jsonl",
+      "totals": {
+        "reported": 4,
+        "by_tier": {"1": 1, "2": 3, "3": 0, "4": 0}
+      },
+      "cases": {
+        "ENG-704": {
+          "tier": 2,
+          "sub_state": "2A",
+          "next_gate": "QA-5396",
+          "needs_decision_prefixes": ["override-contradicted: close"],
+          "not_tier": 1
+        },
+        "ENG-798": {"tier": 2, "sub_state": "2A", "needs_decision_empty": true},
+        "UAT-1776": {"tier": 2, "sub_state": "2A", "needs_decision_empty": true},
+        "ENG-790": {"tier": 1, "sub_state": "1B"},
+        "UAT-1476": {"tier": 5}
+      }
+    }
+  ]
+}

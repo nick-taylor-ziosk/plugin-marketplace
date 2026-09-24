@@ -48,6 +48,11 @@
       "description": "Drafts a finished-ticket closeout (root cause, fix, unit tests, device verification, conclusion) from the branch and optional device evidence, then posts it as one review-gated Jira comment."
     },
     {
+      "name": "eng-uat-triage",
+      "source": "eng-uat-triage",
+      "description": "Read-only ENG/UAT escalation audit: traces dev fixes through customer-scoped QA regression and CRM deployment (including unlinked tickets found by key and build-version text), classifies each escalation on a five-tier verification ladder, and drafts a Teams message and canvas grouped by the next blocking gate and owner."
+    },
+    {
       "name": "ztester",
       "source": "ztester",
       "description": "Drive Ziosk tablets/emulators through the ztester Appium UiAutomator2 MCP, including the legacy DUI accessibility compat build."

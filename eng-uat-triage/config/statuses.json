@@ -1,0 +1,82 @@
+{
+  "version": 1,
+  "escalation": {
+    "stages": ["pre-dev", "std", "rfr", "rfd", "waiting", "closed", "done"],
+    "by_id": {
+      "14026": "std",
+      "14056": "rfr"
+    },
+    "by_name": {
+      "In Triage": "pre-dev",
+      "In Review": "pre-dev",
+      "In Progress": "pre-dev",
+      "Sent For Product Review": "pre-dev",
+      "Send To Development": "std",
+      "Ready For Regression": "rfr",
+      "Ready for Deployment": "rfd",
+      "Waiting for customer": "waiting",
+      "Closed": "closed",
+      "Done": "done",
+      "Resolved": "done"
+    },
+    "recommended_status": {
+      "std": "Send To Development",
+      "rfr": "Ready For Regression",
+      "rfd": "Ready for Deployment",
+      "closed": "Closed"
+    },
+    "transition_names": {
+      "rfr": "Ready For Regression",
+      "rfd": "Ready To Deploy",
+      "closed": "Closed"
+    }
+  },
+  "dev": {
+    "stages": ["not-started", "in-flight", "code-complete", "done"],
+    "by_name": {
+      "To Do": "not-started",
+      "Backlog": "not-started",
+      "Open": "not-started",
+      "Selected for Development": "not-started",
+      "Awaiting Dev Approval": "not-started",
+      "Blocked": "not-started",
+      "Reopened": "not-started",
+      "In Progress": "in-flight",
+      "In Code Review": "in-flight",
+      "Code Review": "in-flight",
+      "Ready for Test": "in-flight",
+      "In Testing": "in-flight",
+      "In QA": "in-flight",
+      "Awaiting QA Approval": "in-flight",
+      "Ready For Final Build": "code-complete",
+      "Closed": "done",
+      "Done": "done",
+      "Resolved": "done"
+    },
+    "blocked": ["Blocked"],
+    "reopened": ["Reopened"]
+  },
+  "delivery": {
+    "stages": ["open", "done"],
+    "by_name": {
+      "Backlog": "open",
+      "To Do": "open",
+      "Open": "open",
+      "Pending": "open",
+      "Scheduled": "open",
+      "In Progress": "open",
+      "In Testing": "open",
+      "Blocked": "open",
+      "Closed": "done",
+      "Done": "done",
+      "Deployed": "done",
+      "Rejected": "done",
+      "Canceled": "done",
+      "Cancelled": "done"
+    }
+  },
+  "category_fallback": {
+    "dev": {"todo": "not-started", "in-progress": "in-flight", "done": "done"},
+    "delivery": {"todo": "open", "in-progress": "open", "done": "done"}
+  }
+}

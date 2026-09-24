@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "escalation": {
+    "brand_franchise": {"id": "customfield_10801", "name": "Brand & Franchise"},
+    "affected_sites": {"id": "customfield_13215", "name": "Affected Sites"},
+    "progress_status": {"id": "customfield_13775", "name": "Progress Status"},
+    "progress_status_updated": {"id": "customfield_13777", "name": "Progress Status Updated"},
+    "customer_uat_required": {"id": "customfield_13117", "name": "Customer UAT required?"}
+  },
+  "standard": [
+    "summary",
+    "status",
+    "issuetype",
+    "priority",
+    "assignee",
+    "created",
+    "updated",
+    "resolutiondate",
+    "statuscategorychangedate",
+    "resolution",
+    "duedate",
+    "labels",
+    "issuelinks",
+    "parent",
+    "subtasks",
+    "fixVersions",
+    "description"
+  ],
+  "dead": [
+    {"id": null, "name": "QA Approvals to LAB", "reason": "98 of 100 recent resolved values were None"},
+    {"id": null, "name": "QA Approvals to Restaurant", "reason": "98 of 100 recent resolved values were None"},
+    {"id": null, "name": "Published in LAB", "reason": "98 of 100 recent resolved values were None"},
+    {"id": null, "name": "Published in Restaurant", "reason": "98 of 100 recent resolved values were None"}
+  ]
+}

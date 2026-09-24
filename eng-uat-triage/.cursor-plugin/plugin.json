@@ -1,0 +1,21 @@
+{
+  "name": "eng-uat-triage",
+  "description": "Read-only ENG/UAT escalation audit that traces dev fixes through customer-scoped QA regression and CRM deployment, classifies each escalation on a five-tier verification ladder, and drafts a Teams message and canvas grouped by the next blocking gate.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Ziosk Frontend"
+  },
+  "keywords": [
+    "jira",
+    "triage",
+    "escalation",
+    "eng",
+    "uat",
+    "regression",
+    "deployment",
+    "qa",
+    "crm",
+    "atlassian"
+  ],
+  "skills": "skills/"
+}

@@ -1,0 +1,72 @@
+{
+  "version": 1,
+  "report_stages": ["std", "rfr", "rfd"],
+  "count_only_stages": ["pre-dev", "waiting"],
+  "delivery_index_days": 180,
+  "stale_days": 14,
+  "soak_days": 14,
+  "drift_days": 14,
+  "version_doubt_tolerance_days": 1,
+  "definition_of_done": {
+    "ENG": {"close_at": "R6", "environment": "prod"},
+    "UAT": {"close_at": "R6", "environment": "lab-or-prod"}
+  },
+  "follow_up_policy": "confirm",
+  "umbrella_issue_types": ["Epic", "Initiative"],
+  "umbrella_child_threshold": 3,
+  "version_placeholders": ["Unreleased"],
+  "collection": {
+    "page_size": 100,
+    "max_pages_per_query": 50,
+    "text_batch_size": 20,
+    "key_batch_size": 50,
+    "bulk_fetch_size": 100,
+    "request_budget": 400,
+    "pacing_ms": 200,
+    "comment_limit": 50,
+    "timeout_seconds": 30,
+    "retry": {
+      "max_retries": 5,
+      "base_seconds": 1,
+      "max_seconds": 16,
+      "retry_after_cap_seconds": 60,
+      "statuses": [429, 502, 503, 504]
+    },
+    "cache_ttl_hours": {"catalog": 168, "versions": 6}
+  },
+  "qa_shapes": {
+    "umbrella_activity_patterns": ["QA Activities", "Regression Coverage"],
+    "release_train_patterns": ["Regression\\s*$", "\\|\\s*Regression", "Release Regression"],
+    "release_train_min_blockers": 5
+  },
+  "text_signals": {
+    "deployed_phrases": [
+      "deployed to prod",
+      "deployed to production",
+      "confirmed in prod",
+      "live in prod",
+      "confirmed live"
+    ],
+    "pending_phrases": [
+      "needs regression",
+      "waiting on build",
+      "retest in new build",
+      "resyncing",
+      "waiting for deployment"
+    ],
+    "rollback_patterns": ["rollback", "roll back", "revert"],
+    "setting_change_patterns": ["updated zapp setting", "setting change", "config change"],
+    "follow_up_link_patterns": ["clone", "follow"],
+    "defect_link_patterns": ["cause", "defect", "problem"]
+  },
+  "environment_markers": {
+    "uat": ["\\bREDEPLOY TO UAT\\b", "\\bUAT\\b"],
+    "lab": ["\\bLAB\\d*\\b"],
+    "prod": ["\\bPROD\\b", "(?i)\\bproduction\\b"]
+  },
+  "sensitive": {
+    "labels": ["security", "pci"],
+    "summary_patterns": ["terminal access", "unencrypted", "card number"]
+  },
+  "teams_max_items_per_team": 6
+}

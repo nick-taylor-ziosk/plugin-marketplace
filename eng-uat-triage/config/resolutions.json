@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "classes": {
+    "success": ["Fixed", "Done", "Complete", "Completed", "Deployed", "Passed", "Resolved"],
+    "declined": ["Won't Fix", "Won't Do", "Duplicate", "Cannot Reproduce", "Not a Bug", "Works as Designed"],
+    "negative": ["Rejected", "Failed", "Rolled Back"],
+    "void": ["Canceled", "Cancelled", "Withdrawn", "Obsolete"]
+  },
+  "status_outcomes": {
+    "Done": "success",
+    "Deployed": "success",
+    "Rejected": "negative",
+    "Canceled": "void",
+    "Cancelled": "void"
+  }
+}

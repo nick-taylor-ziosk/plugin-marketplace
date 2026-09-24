@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:ziosk:eng-uat-triage:snapshot:v1",
+  "title": "ENG/UAT triage snapshot v1",
+  "description": "Immutable, replayable record of every Jira response a triage run used. Everything after the snapshot depends only on it, the config, the decision log, and the as-of time.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "captured_at",
+    "source",
+    "site",
+    "redacted",
+    "complete",
+    "queries",
+    "issues",
+    "versions",
+    "comments",
+    "unreadable",
+    "catalog"
+  ],
+  "properties": {
+    "schema_version": {"const": 1},
+    "captured_at": {"$ref": "#/$defs/timestamp"},
+    "source": {"enum": ["rest", "fixture", "mcp"]},
+    "site": {"type": ["string", "null"], "pattern": "^[a-z0-9][a-z0-9-]*$"},
+    "redacted": {"type": "boolean"},
+    "complete": {"type": "boolean"},
+    "queries": {"type": "array", "items": {"$ref": "#/$defs/query"}},
+    "issues": {
+      "type": "object",
+      "additionalProperties": {"$ref": "#/$defs/issue"}
+    },
+    "versions": {
+      "type": "object",
+      "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/version"}}
+    },
+    "comments": {
+      "type": "object",
+      "additionalProperties": {"type": "array", "items": {"$ref": "#/$defs/comment"}}
+    },
+    "unreadable": {"type": "array", "items": {"$ref": "#/$defs/issueKey"}},
+    "catalog": {
+      "type": "object",
+      "properties": {
+        "missing_fields": {"type": "array", "items": {"type": "string"}},
+        "unmapped_statuses": {"type": "array", "items": {"type": "string"}}
+      }
+    }
+  },
+  "$defs": {
+    "timestamp": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:?\\d{2})$"
+    },
+    "issueKey": {"type": "string", "pattern": "^[A-Z][A-Z0-9]{0,9}-[1-9]\\d*$"},
+    "query": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "purpose", "jql", "pages", "complete", "keys", "unconfirmed"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^Q[0-9](\\.[0-9]+)?$"},
+        "purpose": {"type": "string", "minLength": 1},
+        "jql": {"type": ["string", "null"]},
+        "pages": {"type": "integer", "minimum": 0},
+        "complete": {"type": "boolean"},
+        "keys": {"type": "array", "items": {"$ref": "#/$defs/issueKey"}},
+        "unconfirmed": {"type": "array", "items": {"$ref": "#/$defs/issueKey"}}
+      }
+    },
+    "issue": {
+      "type": "object",
+      "required": ["key", "fields"],
+      "properties": {
+        "key": {"$ref": "#/$defs/issueKey"},
+        "fields": {
+          "type": "object",
+          "properties": {
+            "summary": {"type": ["string", "null"]},
+            "status": {
+              "type": "object",
+              "required": ["name"],
+              "properties": {
+                "id": {"type": ["string", "integer"]},
+                "name": {"type": "string"},
+                "statusCategory": {"type": "object"}
+              }
+            },
+            "issuetype": {"type": "object", "properties": {"name": {"type": "string"}}},
+            "issuelinks": {"type": "array", "items": {"type": "object"}},
+            "fixVersions": {"type": "array", "items": {"type": "object"}},
+            "labels": {"type": "array", "items": {"type": "string"}}
+          }
+        }
+      }
+    },
+    "version": {
+      "type": "object",
+      "required": ["name"],
+      "properties": {
+        "name": {"type": "string", "minLength": 1},
+        "released": {"type": ["boolean", "null"]},
+        "releaseDate": {"type": ["string", "null"]},
+        "archived": {"type": "boolean"}
+      }
+    },
+    "comment": {
+      "type": "object",
+      "required": ["body", "created"],
+      "properties": {
+        "author": {"type": ["object", "null"]},
+        "body": {"type": ["string", "object", "null"]},
+        "created": {"type": ["string", "null"]}
+      }
+    }
+  }
+}

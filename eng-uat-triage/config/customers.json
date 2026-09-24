@@ -1,0 +1,43 @@
+{
+  "version": 1,
+  "parents": {
+    "DRI": {"children": ["DRIOG", "DRIYH", "DRICS"]},
+    "TOG": {"children": ["TOGBH", "TOGKO", "TOGST"]}
+  },
+  "customers": {
+    "DEAPP": {"brand": "Applebee's", "parent": null, "confirmed": true},
+    "STTX": {"brand": "Spare Time", "parent": null, "confirmed": true},
+    "TOGBH": {"brand": "Benihana", "parent": "TOG", "confirmed": true},
+    "DRIOG": {"brand": "Olive Garden", "parent": "DRI", "confirmed": true},
+    "IHOP": {"brand": "IHOP", "parent": null, "confirmed": true},
+    "TOGKO": {"brand": "Kona Grill", "parent": "TOG", "confirmed": false},
+    "TOGST": {"brand": "STK", "parent": "TOG", "confirmed": false},
+    "DRIYH": {"brand": "Yard House", "parent": "DRI", "confirmed": false},
+    "DRICS": {"brand": "Cheddar's Scratch Kitchen", "parent": "DRI", "confirmed": false},
+    "BBIOB": {"brand": "Outback Steakhouse", "parent": null, "confirmed": false},
+    "FGAPP": {"brand": "Applebee's", "parent": null, "confirmed": false},
+    "FHTM": {"brand": "Taco Mac", "parent": null, "confirmed": false},
+    "RRGB": {"brand": "Red Robin", "parent": null, "confirmed": false},
+    "FOGO": {"brand": "Fogo de Chao", "parent": null, "confirmed": false},
+    "TXRH": {"brand": "Texas Roadhouse", "parent": null, "confirmed": false},
+    "RRAN": {"brand": null, "parent": null, "confirmed": false},
+    "MAHI": {"brand": null, "parent": null, "confirmed": false},
+    "BRIC": {"brand": null, "parent": null, "confirmed": false},
+    "OWROB": {"brand": null, "parent": null, "confirmed": false},
+    "HLN": {"brand": null, "parent": null, "confirmed": false},
+    "WDRH": {"brand": null, "parent": null, "confirmed": false},
+    "LVRG": {"brand": null, "parent": null, "confirmed": false}
+  },
+  "brand_aliases": {
+    "Applebee's": ["Applebees", "Applebee's Grill"],
+    "Olive Garden": ["OG"],
+    "Outback Steakhouse": ["Outback"],
+    "Spare Time": ["Spare Time Texas"]
+  },
+  "site_code_pattern": "(?<![A-Z0-9])(?P<code>[A-Z]{2,6})(?P<store>\\d{3,5})(?![0-9])",
+  "lab_site_pattern": "(?<![A-Z0-9])(?P<code>[A-Z]{2,6})LAB(?P<store>\\d{0,3})(?![A-Z0-9])",
+  "stopwords": [
+    "AMEX", "CRM", "EMV", "ENG", "FE", "IM", "IPL", "JCB", "KDS", "LAB", "OE",
+    "PATT", "PLU", "POS", "PROD", "QA", "RNZAPP", "SSP", "TOGO", "UAT", "ZMINI"
+  ]
+}

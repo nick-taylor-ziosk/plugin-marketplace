@@ -1,0 +1,3394 @@
+{
+  "captured_at": "2026-09-23T19:00:00Z",
+  "catalog": {
+    "missing_fields": [],
+    "unmapped_statuses": []
+  },
+  "comments": {
+    "PLAT-7741": [
+      {
+        "author": {
+          "displayName": "Developer C"
+        },
+        "body": "Azure cron updated to 0 30 6 * * * and deployed to production.",
+        "created": "2026-09-09T18:00:00.000+0000"
+      }
+    ]
+  },
+  "complete": true,
+  "issues": {
+    "CRM-11519": {
+      "fields": {
+        "assignee": {
+          "displayName": "Release Coordinator A"
+        },
+        "created": "2026-08-24T15:00:00.000+0000",
+        "description": "Fix is ready to deploy. The seat issue was resolved through an updated ZAPP setting for the pilot stores.",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "TOGBH - Seats are disappearing in the middle of a check"
+              },
+              "key": "UAT-1776"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Seat selector bar drops seats during check sync"
+              },
+              "key": "RNFE-1576"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Regression Test"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "TOGBH Seats Disappearing from the Server Tablet while in use"
+              },
+              "key": "QA-5393"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Implementation"
+                },
+                "status": {
+                  "name": "Pending",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "TOGBH - Implementation"
+              },
+              "key": "IM-34"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "CRM Intake",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "Backlog",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "statuscategorychangedate": "2026-08-24T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "TOGBH - Benihana RNZAPP 8.0.1.27 release mapping",
+        "updated": "2026-08-24T15:00:00.000+0000"
+      },
+      "key": "CRM-11519"
+    },
+    "CRM-11601": {
+      "fields": {
+        "assignee": {
+          "displayName": "Release Coordinator B"
+        },
+        "created": "2026-09-03T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Regression Test"
+                },
+                "status": {
+                  "name": "To Do",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "DEAPP - Regression Testing for FE-13687"
+              },
+              "key": "QA-5396"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "CRM Intake",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "Backlog",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "statuscategorychangedate": "2026-09-12T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DEAPP - Implement Device Manager & FE Build 7.2.32.66 & Table Sync",
+        "updated": "2026-09-12T15:00:00.000+0000"
+      },
+      "key": "CRM-11601"
+    },
+    "CRM-11695": {
+      "fields": {
+        "assignee": {
+          "displayName": "Release Coordinator C"
+        },
+        "created": "2026-09-15T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "CRM Intake",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "Backlog",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "statuscategorychangedate": "2026-09-18T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "IHOP - Deploy FE Build 7.2.32.66 to corporate stores",
+        "updated": "2026-09-18T15:00:00.000+0000"
+      },
+      "key": "CRM-11695"
+    },
+    "CT-10682": {
+      "fields": {
+        "assignee": {
+          "displayName": "Content Engineer A"
+        },
+        "created": "2026-06-20T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Epic"
+                },
+                "status": {
+                  "id": "14026",
+                  "name": "Send To Development",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "DRIOG zMini Pilot Feedback"
+              },
+              "key": "UAT-1476"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-07-15T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-06-20T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini EClub button label - JOIN ECLUB",
+        "updated": "2026-07-15T15:00:00.000+0000"
+      },
+      "key": "CT-10682"
+    },
+    "DA-711": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-12T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Won't Fix"
+        },
+        "resolutiondate": "2026-08-15T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-12T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot gift card prompt",
+        "updated": "2026-08-15T15:00:00.000+0000"
+      },
+      "key": "DA-711"
+    },
+    "ENG-704": {
+      "fields": {
+        "assignee": {
+          "displayName": "Support Lead A"
+        },
+        "created": "2026-05-19T14:00:00.000+0000",
+        "customfield_10801": {
+          "value": "Applebee's"
+        },
+        "customfield_13117": {
+          "value": "No"
+        },
+        "customfield_13215": "DEAPP9868",
+        "customfield_13775": "Waiting on the table reset fix",
+        "customfield_13777": "2026-06-05T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Digisite table reset fails to swap tables"
+              },
+              "key": "FE-13687"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Digisite table reset fails to swap tables"
+              },
+              "key": "FE-13687"
+            },
+            "type": {
+              "inward": "is implemented by",
+              "name": "Polaris issue link",
+              "outward": "implements"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Incident"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "DEAPP9868 - Tables not swapping on Digisite devices"
+              },
+              "key": "ZROS-124671"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Critical"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "id": "14056",
+          "name": "Ready For Regression",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "statuscategorychangedate": "2026-09-23T16:03:27.000+0000",
+        "subtasks": [],
+        "summary": "Field Issue - Digisite device did not successfully swap tables",
+        "updated": "2026-09-23T16:03:27.000+0000"
+      },
+      "key": "ENG-704"
+    },
+    "ENG-790": {
+      "fields": {
+        "assignee": {
+          "displayName": "Support Lead B"
+        },
+        "created": "2026-08-28T15:00:00.000+0000",
+        "customfield_13117": {
+          "value": "No"
+        },
+        "customfield_13215": "RRAN0387",
+        "customfield_13775": "Fix deployed, confirming",
+        "customfield_13777": "2026-09-12T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Scheduled publish conflicts with the JetStream sync window"
+              },
+              "key": "PLAT-7741"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "id": "14026",
+          "name": "Send To Development",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "statuscategorychangedate": "2026-09-12T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "RRAN0387 - Devices did not update",
+        "updated": "2026-09-12T15:00:00.000+0000"
+      },
+      "key": "ENG-790"
+    },
+    "ENG-798": {
+      "fields": {
+        "assignee": {
+          "displayName": "Support Lead A"
+        },
+        "created": "2026-08-20T15:00:00.000+0000",
+        "customfield_10801": {
+          "value": "Spare Time"
+        },
+        "customfield_13117": {
+          "value": "No"
+        },
+        "customfield_13215": "STTX0001",
+        "customfield_13775": "Waiting on RNZAPP build",
+        "customfield_13777": "2026-09-18T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Incident"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "STTX0001 - Flashing screen on tablets"
+              },
+              "key": "ZROS-125001"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Incident"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "STTX0001 - Flashing screen on tablets"
+              },
+              "key": "ZROS-125002"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Incident"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "STTX0001 - Flashing screen on tablets"
+              },
+              "key": "ZROS-125003"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Incident"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "STTX0001 - Flashing screen on tablets"
+              },
+              "key": "ZROS-125004"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "CSV rewrite loop causes screen flashing"
+              },
+              "key": "RNFE-1699"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Regression Test"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "STTX - RNZAPP Regression"
+              },
+              "key": "QA-5410"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "id": "14056",
+          "name": "Ready For Regression",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "statuscategorychangedate": "2026-09-23T16:05:12.000+0000",
+        "subtasks": [],
+        "summary": "Field Issue - STTX0001 - Device Has Flashing Screen",
+        "updated": "2026-09-23T16:05:12.000+0000"
+      },
+      "key": "ENG-798"
+    },
+    "FE-13687": {
+      "fields": {
+        "assignee": {
+          "displayName": "Developer A"
+        },
+        "created": "2026-05-21T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [
+          {
+            "archived": false,
+            "name": "7.2.32.66",
+            "releaseDate": "2026-08-31",
+            "released": true
+          },
+          {
+            "archived": false,
+            "name": "7.2.33.1",
+            "releaseDate": "2026-09-10",
+            "released": true
+          }
+        ],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "Field Issue - Digisite device did not successfully swap tables"
+              },
+              "key": "ENG-704"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "Field Issue - Digisite device did not successfully swap tables"
+              },
+              "key": "ENG-704"
+            },
+            "type": {
+              "inward": "is implemented by",
+              "name": "Polaris issue link",
+              "outward": "implements"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Regression Test"
+                },
+                "status": {
+                  "name": "Blocked",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "IHOP - Release Regression - FE 7.2.32.66 and Tray POS"
+              },
+              "key": "QA-5409"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Task"
+                },
+                "status": {
+                  "name": "In Progress",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "DigiSite - September/October 2026 | QA Activities & Regression Coverage"
+              },
+              "key": "QA-5390"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Critical"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T18:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-21T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "Digisite table reset fails to swap tables",
+        "updated": "2026-09-01T18:00:00.000+0000"
+      },
+      "key": "FE-13687"
+    },
+    "IM-34": {
+      "fields": {
+        "assignee": {
+          "displayName": "Implementation Lead A"
+        },
+        "created": "2026-08-25T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "TOGBH - Seats are disappearing in the middle of a check"
+              },
+              "key": "UAT-1776"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "CRM Intake"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "TOGBH - Benihana RNZAPP 8.0.1.27 release mapping"
+              },
+              "key": "CRM-11519"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Implementation",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "Pending",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "statuscategorychangedate": "2026-09-01T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "TOGBH - Implementation",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "IM-34"
+    },
+    "INIT-37": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-04-01T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Epic"
+                },
+                "status": {
+                  "id": "14026",
+                  "name": "Send To Development",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "DRIOG zMini Pilot Feedback"
+              },
+              "key": "UAT-1476"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Initiative",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "In Progress",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "statuscategorychangedate": "2026-04-01T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini Pilot",
+        "updated": "2026-04-01T15:00:00.000+0000"
+      },
+      "key": "INIT-37"
+    },
+    "PLAT-7741": {
+      "fields": {
+        "assignee": {
+          "displayName": "Developer B"
+        },
+        "created": "2026-08-29T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [
+          {
+            "archived": false,
+            "name": "zConnect 2.36",
+            "releaseDate": "2026-09-09",
+            "released": true
+          }
+        ],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14026",
+                  "name": "Send To Development",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "RRAN0387 - Devices did not update"
+              },
+              "key": "ENG-790"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Story"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "Handle daylight saving time for the scheduled publish trigger"
+              },
+              "key": "PLAT-7764"
+            },
+            "type": {
+              "inward": "is cloned by",
+              "name": "Cloners",
+              "outward": "clones"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Regression Test"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "zConnect 2.36 | Regression"
+              },
+              "key": "QA-5388"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Task"
+                },
+                "status": {
+                  "name": "Done",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Fixed In Release - October 2026"
+              },
+              "key": "SDM-1070"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-11T20:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-08-29T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "Scheduled publish conflicts with the JetStream sync window",
+        "updated": "2026-09-11T20:00:00.000+0000"
+      },
+      "key": "PLAT-7741"
+    },
+    "PLAT-7764": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-09-11T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Scheduled publish conflicts with the JetStream sync window"
+              },
+              "key": "PLAT-7741"
+            },
+            "type": {
+              "inward": "is cloned by",
+              "name": "Cloners",
+              "outward": "clones"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Story",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "Backlog",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "statuscategorychangedate": "2026-09-11T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "Handle daylight saving time for the scheduled publish trigger",
+        "updated": "2026-09-11T15:00:00.000+0000"
+      },
+      "key": "PLAT-7764"
+    },
+    "QA-5388": {
+      "fields": {
+        "assignee": {
+          "displayName": "QA Engineer E"
+        },
+        "created": "2026-09-02T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Scheduled publish conflicts with the JetStream sync window"
+              },
+              "key": "PLAT-7741"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Regression Test",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-08T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-09-02T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "zConnect 2.36 | Regression",
+        "updated": "2026-09-08T15:00:00.000+0000"
+      },
+      "key": "QA-5388"
+    },
+    "QA-5390": {
+      "fields": {
+        "assignee": {
+          "displayName": "QA Engineer D"
+        },
+        "created": "2026-09-01T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Digisite table reset fails to swap tables"
+              },
+              "key": "FE-13687"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "In Progress",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "statuscategorychangedate": "2026-09-21T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DigiSite - September/October 2026 | QA Activities & Regression Coverage",
+        "updated": "2026-09-21T15:00:00.000+0000"
+      },
+      "key": "QA-5390"
+    },
+    "QA-5393": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-08-24T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Seat selector bar drops seats during check sync"
+              },
+              "key": "RNFE-1576"
+            },
+            "type": {
+              "inward": "is reviewed by",
+              "name": "Post-Incident Reviews",
+              "outward": "reviews"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "CRM Intake"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "TOGBH - Benihana RNZAPP 8.0.1.27 release mapping"
+              },
+              "key": "CRM-11519"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Regression Test",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "Backlog",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "statuscategorychangedate": "2026-09-02T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "TOGBH Seats Disappearing from the Server Tablet while in use",
+        "updated": "2026-09-02T15:00:00.000+0000"
+      },
+      "key": "QA-5393"
+    },
+    "QA-5396": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-09-02T15:00:00.000+0000",
+        "description": "Regression testing of the table reset fix for DEAPP9868.",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "CRM Intake"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "DEAPP - Implement Device Manager & FE Build 7.2.32.66 & Table Sync"
+              },
+              "key": "CRM-11601"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Regression Test",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "To Do",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "statuscategorychangedate": "2026-09-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DEAPP - Regression Testing for FE-13687",
+        "updated": "2026-09-10T15:00:00.000+0000"
+      },
+      "key": "QA-5396"
+    },
+    "QA-5409": {
+      "fields": {
+        "assignee": {
+          "displayName": "QA Engineer C"
+        },
+        "created": "2026-09-05T15:00:00.000+0000",
+        "description": "Scope: Root > IHOP > Corporate > LAB",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Digisite table reset fails to swap tables"
+              },
+              "key": "FE-13687"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "In Testing",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "IHOP release item"
+              },
+              "key": "POS-2527"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Ready For Final Build",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "IHOP release item"
+              },
+              "key": "TRAY-29"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Awaiting QA Approval",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "IHOP release item"
+              },
+              "key": "TRAY-39"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "IHOP release item"
+              },
+              "key": "POS-2530"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "IHOP release item"
+              },
+              "key": "CT-10901"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Regression Test",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "Blocked",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "statuscategorychangedate": "2026-09-20T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "IHOP - Release Regression - FE 7.2.32.66 and Tray POS",
+        "updated": "2026-09-20T15:00:00.000+0000"
+      },
+      "key": "QA-5409"
+    },
+    "QA-5410": {
+      "fields": {
+        "assignee": {
+          "displayName": "QA Engineer B"
+        },
+        "created": "2026-09-17T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "Field Issue - STTX0001 - Device Has Flashing Screen"
+              },
+              "key": "ENG-798"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "CSV rewrite loop causes screen flashing"
+              },
+              "key": "RNFE-1699"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Regression Test",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "name": "Backlog",
+          "statusCategory": {
+            "key": "new"
+          }
+        },
+        "statuscategorychangedate": "2026-09-18T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "STTX - RNZAPP Regression",
+        "updated": "2026-09-18T15:00:00.000+0000"
+      },
+      "key": "QA-5410"
+    },
+    "RNFE-1576": {
+      "fields": {
+        "assignee": {
+          "displayName": "Developer E"
+        },
+        "created": "2026-08-13T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [
+          {
+            "archived": false,
+            "name": "8.0.1.27",
+            "releaseDate": "2026-08-20",
+            "released": true
+          }
+        ],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "TOGBH - Seats are disappearing in the middle of a check"
+              },
+              "key": "UAT-1776"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Regression Test"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "TOGBH Seats Disappearing from the Server Tablet while in use"
+              },
+              "key": "QA-5393"
+            },
+            "type": {
+              "inward": "is reviewed by",
+              "name": "Post-Incident Reviews",
+              "outward": "reviews"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "CRM Intake"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "TOGBH - Benihana RNZAPP 8.0.1.27 release mapping"
+              },
+              "key": "CRM-11519"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-08-17T20:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-08-13T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "Seat selector bar drops seats during check sync",
+        "updated": "2026-08-17T20:00:00.000+0000"
+      },
+      "key": "RNFE-1576"
+    },
+    "RNFE-1699": {
+      "fields": {
+        "assignee": {
+          "displayName": "Developer D"
+        },
+        "created": "2026-08-22T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [
+          {
+            "archived": false,
+            "name": "8.0.1.28",
+            "releaseDate": "2026-09-17",
+            "released": false
+          }
+        ],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "Field Issue - STTX0001 - Device Has Flashing Screen"
+              },
+              "key": "ENG-798"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Regression Test"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "STTX - RNZAPP Regression"
+              },
+              "key": "QA-5410"
+            },
+            "type": {
+              "inward": "is blocked by",
+              "name": "Blocks",
+              "outward": "blocks"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-17T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-08-22T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "CSV rewrite loop causes screen flashing",
+        "updated": "2026-09-17T15:00:00.000+0000"
+      },
+      "key": "RNFE-1699"
+    },
+    "SDM-1070": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-09-01T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Scheduled publish conflicts with the JetStream sync window"
+              },
+              "key": "PLAT-7741"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Done"
+        },
+        "resolutiondate": "2026-09-15T15:00:00.000+0000",
+        "status": {
+          "name": "Done",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-09-01T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "Fixed In Release - October 2026",
+        "updated": "2026-09-15T15:00:00.000+0000"
+      },
+      "key": "SDM-1070"
+    },
+    "UAT-1476": {
+      "fields": {
+        "assignee": {
+          "displayName": "Program Manager A"
+        },
+        "created": "2026-05-01T15:00:00.000+0000",
+        "customfield_10801": {
+          "value": "Olive Garden"
+        },
+        "customfield_13117": {
+          "value": "No"
+        },
+        "customfield_13775": "Pilot feedback tracked in child issues",
+        "customfield_13777": "2026-09-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Task"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "DRIOG zMini EClub button label - JOIN ECLUB"
+              },
+              "key": "CT-10682"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Initiative"
+                },
+                "status": {
+                  "name": "In Progress",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "DRIOG zMini Pilot"
+              },
+              "key": "INIT-37"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Epic",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "id": "14026",
+          "name": "Send To Development",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "statuscategorychangedate": "2026-09-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini Pilot Feedback",
+        "updated": "2026-09-10T15:00:00.000+0000"
+      },
+      "key": "UAT-1476"
+    },
+    "UAT-1480": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1480",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1480"
+    },
+    "UAT-1481": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1481",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1481"
+    },
+    "UAT-1482": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1482",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1482"
+    },
+    "UAT-1483": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1483",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1483"
+    },
+    "UAT-1484": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1484",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1484"
+    },
+    "UAT-1485": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1485",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1485"
+    },
+    "UAT-1486": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1486",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1486"
+    },
+    "UAT-1487": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1487",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1487"
+    },
+    "UAT-1488": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1488",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1488"
+    },
+    "UAT-1489": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1489",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1489"
+    },
+    "UAT-1490": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1490",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1490"
+    },
+    "UAT-1491": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1491",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1491"
+    },
+    "UAT-1492": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1492",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1492"
+    },
+    "UAT-1493": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1493",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1493"
+    },
+    "UAT-1494": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1494",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1494"
+    },
+    "UAT-1495": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1495",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1495"
+    },
+    "UAT-1496": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1496",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1496"
+    },
+    "UAT-1497": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1497",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1497"
+    },
+    "UAT-1498": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1498",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1498"
+    },
+    "UAT-1499": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1499",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1499"
+    },
+    "UAT-1500": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1500",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1500"
+    },
+    "UAT-1501": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1501",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1501"
+    },
+    "UAT-1502": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1502",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1502"
+    },
+    "UAT-1503": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-10T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [],
+        "issuetype": {
+          "name": "Task",
+          "subtask": false
+        },
+        "labels": [],
+        "parent": {
+          "key": "UAT-1476"
+        },
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Fixed"
+        },
+        "resolutiondate": "2026-09-01T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-10T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DRIOG zMini pilot item UAT-1503",
+        "updated": "2026-09-01T15:00:00.000+0000"
+      },
+      "key": "UAT-1503"
+    },
+    "UAT-1776": {
+      "fields": {
+        "assignee": {
+          "displayName": "Support Lead C"
+        },
+        "created": "2026-08-12T15:00:00.000+0000",
+        "customfield_10801": {
+          "value": "Benihana"
+        },
+        "customfield_13117": {
+          "value": "No"
+        },
+        "customfield_13775": "Fix in RNZAPP 8.0.1.27",
+        "customfield_13777": "2026-08-24T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "name": "Closed",
+                  "statusCategory": {
+                    "key": "done"
+                  }
+                },
+                "summary": "Seat selector bar drops seats during check sync"
+              },
+              "key": "RNFE-1576"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "outwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "CRM Intake"
+                },
+                "status": {
+                  "name": "Backlog",
+                  "statusCategory": {
+                    "key": "new"
+                  }
+                },
+                "summary": "TOGBH - Benihana RNZAPP 8.0.1.27 release mapping"
+              },
+              "key": "CRM-11519"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          },
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Implementation"
+                },
+                "status": {
+                  "name": "Pending",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "TOGBH - Implementation"
+              },
+              "key": "IM-34"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Bug",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": null,
+        "resolutiondate": null,
+        "status": {
+          "id": "14056",
+          "name": "Ready For Regression",
+          "statusCategory": {
+            "key": "indeterminate"
+          }
+        },
+        "statuscategorychangedate": "2026-09-23T16:06:30.000+0000",
+        "subtasks": [],
+        "summary": "TOGBH - Seats are disappearing in the middle of a check",
+        "updated": "2026-09-23T16:06:30.000+0000"
+      },
+      "key": "UAT-1776"
+    },
+    "ZROS-124671": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-05-18T20:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "Field Issue - Digisite device did not successfully swap tables"
+              },
+              "key": "ENG-704"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Incident",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Done"
+        },
+        "resolutiondate": "2026-05-20T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-05-18T20:00:00.000+0000",
+        "subtasks": [],
+        "summary": "DEAPP9868 - Tables not swapping on Digisite devices",
+        "updated": "2026-05-20T15:00:00.000+0000"
+      },
+      "key": "ZROS-124671"
+    },
+    "ZROS-125001": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-08-19T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "Field Issue - STTX0001 - Device Has Flashing Screen"
+              },
+              "key": "ENG-798"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Incident",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Done"
+        },
+        "resolutiondate": "2026-08-19T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-08-19T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "STTX0001 - Flashing screen on tablets",
+        "updated": "2026-08-19T15:00:00.000+0000"
+      },
+      "key": "ZROS-125001"
+    },
+    "ZROS-125002": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-08-27T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "Field Issue - STTX0001 - Device Has Flashing Screen"
+              },
+              "key": "ENG-798"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Incident",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Done"
+        },
+        "resolutiondate": "2026-08-27T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-08-27T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "STTX0001 - Flashing screen on tablets",
+        "updated": "2026-08-27T15:00:00.000+0000"
+      },
+      "key": "ZROS-125002"
+    },
+    "ZROS-125003": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-09-04T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "Field Issue - STTX0001 - Device Has Flashing Screen"
+              },
+              "key": "ENG-798"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Incident",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Done"
+        },
+        "resolutiondate": "2026-09-04T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-09-04T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "STTX0001 - Flashing screen on tablets",
+        "updated": "2026-09-04T15:00:00.000+0000"
+      },
+      "key": "ZROS-125003"
+    },
+    "ZROS-125004": {
+      "fields": {
+        "assignee": null,
+        "created": "2026-09-15T15:00:00.000+0000",
+        "description": "",
+        "fixVersions": [],
+        "issuelinks": [
+          {
+            "inwardIssue": {
+              "fields": {
+                "issuetype": {
+                  "name": "Bug"
+                },
+                "status": {
+                  "id": "14056",
+                  "name": "Ready For Regression",
+                  "statusCategory": {
+                    "key": "indeterminate"
+                  }
+                },
+                "summary": "Field Issue - STTX0001 - Device Has Flashing Screen"
+              },
+              "key": "ENG-798"
+            },
+            "type": {
+              "inward": "relates to",
+              "name": "Relates",
+              "outward": "relates to"
+            }
+          }
+        ],
+        "issuetype": {
+          "name": "Incident",
+          "subtask": false
+        },
+        "labels": [],
+        "priority": {
+          "name": "Major"
+        },
+        "resolution": {
+          "name": "Done"
+        },
+        "resolutiondate": "2026-09-15T15:00:00.000+0000",
+        "status": {
+          "name": "Closed",
+          "statusCategory": {
+            "key": "done"
+          }
+        },
+        "statuscategorychangedate": "2026-09-15T15:00:00.000+0000",
+        "subtasks": [],
+        "summary": "STTX0001 - Flashing screen on tablets",
+        "updated": "2026-09-15T15:00:00.000+0000"
+      },
+      "key": "ZROS-125004"
+    }
+  },
+  "queries": [
+    {
+      "complete": true,
+      "id": "Q1",
+      "jql": "project in (ENG, UAT) AND statusCategory != Done ORDER BY key ASC",
+      "keys": [
+        "ENG-704",
+        "ENG-790",
+        "ENG-798",
+        "UAT-1476",
+        "UAT-1776"
+      ],
+      "pages": 1,
+      "purpose": "open escalations",
+      "unconfirmed": []
+    },
+    {
+      "complete": true,
+      "id": "Q2.1",
+      "jql": "parent in (UAT-1476) ORDER BY key ASC",
+      "keys": [
+        "DA-711",
+        "UAT-1480",
+        "UAT-1481",
+        "UAT-1482",
+        "UAT-1483",
+        "UAT-1484",
+        "UAT-1485",
+        "UAT-1486",
+        "UAT-1487",
+        "UAT-1488",
+        "UAT-1489",
+        "UAT-1490",
+        "UAT-1491",
+        "UAT-1492",
+        "UAT-1493",
+        "UAT-1494",
+        "UAT-1495",
+        "UAT-1496",
+        "UAT-1497",
+        "UAT-1498",
+        "UAT-1499",
+        "UAT-1500",
+        "UAT-1501",
+        "UAT-1502",
+        "UAT-1503"
+      ],
+      "pages": 1,
+      "purpose": "umbrella children",
+      "unconfirmed": []
+    },
+    {
+      "complete": true,
+      "id": "Q3",
+      "jql": null,
+      "keys": [
+        "CRM-11519",
+        "CT-10682",
+        "FE-13687",
+        "IM-34",
+        "INIT-37",
+        "PLAT-7741",
+        "QA-5410",
+        "RNFE-1576",
+        "RNFE-1699",
+        "ZROS-124671",
+        "ZROS-125001",
+        "ZROS-125002",
+        "ZROS-125003",
+        "ZROS-125004"
+      ],
+      "pages": 1,
+      "purpose": "first-hop linked issues",
+      "unconfirmed": []
+    },
+    {
+      "complete": true,
+      "id": "Q4",
+      "jql": null,
+      "keys": [
+        "PLAT-7764",
+        "QA-5388",
+        "QA-5390",
+        "QA-5393",
+        "QA-5409",
+        "SDM-1070"
+      ],
+      "pages": 1,
+      "purpose": "second-hop issues linked from dev fixes",
+      "unconfirmed": []
+    },
+    {
+      "complete": true,
+      "id": "Q5",
+      "jql": "project in (CRM, IM, QA) AND (updated >= -180d OR statusCategory != Done) ORDER BY key ASC",
+      "keys": [
+        "CRM-11519",
+        "CRM-11601",
+        "CRM-11695",
+        "IM-34",
+        "QA-5388",
+        "QA-5390",
+        "QA-5393",
+        "QA-5396",
+        "QA-5409",
+        "QA-5410"
+      ],
+      "pages": 1,
+      "purpose": "delivery index",
+      "unconfirmed": []
+    },
+    {
+      "complete": true,
+      "id": "Q6.1",
+      "jql": null,
+      "keys": [
+        "QA-5396"
+      ],
+      "pages": 1,
+      "purpose": "delivery tickets naming escalation or dev keys",
+      "unconfirmed": []
+    },
+    {
+      "complete": true,
+      "id": "Q7.1",
+      "jql": null,
+      "keys": [],
+      "pages": 1,
+      "purpose": "bugs naming a dev fix (Track 1)",
+      "unconfirmed": []
+    },
+    {
+      "complete": true,
+      "id": "Q4.2",
+      "jql": null,
+      "keys": [],
+      "pages": 1,
+      "purpose": "delivery hops and late references",
+      "unconfirmed": []
+    },
+    {
+      "complete": true,
+      "id": "Q8",
+      "jql": null,
+      "keys": [],
+      "pages": 1,
+      "purpose": "version catalogs",
+      "unconfirmed": []
+    },
+    {
+      "complete": true,
+      "id": "Q9",
+      "jql": null,
+      "keys": [
+        "PLAT-7741"
+      ],
+      "pages": 1,
+      "purpose": "comments",
+      "unconfirmed": []
+    }
+  ],
+  "redacted": true,
+  "schema_version": 1,
+  "site": "example",
+  "source": "fixture",
+  "unreadable": [],
+  "versions": {
+    "CT": [],
+    "FE": [
+      {
+        "archived": false,
+        "name": "7.2.32.66",
+        "releaseDate": "2026-08-31",
+        "released": true
+      },
+      {
+        "archived": false,
+        "name": "7.2.33.1",
+        "releaseDate": "2026-09-10",
+        "released": true
+      }
+    ],
+    "PLAT": [
+      {
+        "archived": false,
+        "name": "zConnect 2.36",
+        "releaseDate": "2026-09-09",
+        "released": true
+      },
+      {
+        "archived": false,
+        "name": "zConnect 2.37",
+        "releaseDate": "2026-10-07",
+        "released": false
+      }
+    ],
+    "RNFE": [
+      {
+        "archived": false,
+        "name": "8.0.1.27",
+        "releaseDate": "2026-08-20",
+        "released": true
+      },
+      {
+        "archived": false,
+        "name": "8.0.1.28",
+        "releaseDate": "2026-09-17",
+        "released": false
+      },
+      {
+        "archived": false,
+        "name": "Unreleased",
+        "releaseDate": null,
+        "released": false
+      },
+      {
+        "archived": false,
+        "name": "RNGM 5.0.0.3",
+        "releaseDate": "2026-07-10",
+        "released": true
+      }
+    ]
+  }
+}

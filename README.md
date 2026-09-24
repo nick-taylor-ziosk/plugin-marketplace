@@ -128,6 +128,29 @@ Invoke it from Agent chat:
 /ticket-closeout
 ```
 
+### ENG/UAT Triage
+
+ENG/UAT Triage audits every open ENG and UAT escalation and shows which can close, which are
+waiting on QA regression or CRM deployment, and which ticket and owner block each one. It follows
+the fix past "dev closed" into customer-scoped QA, CRM, and IM tickets — including unlinked ones
+that mention the dev key or build version — and ignores other brands' release-train noise unless
+the shared code itself has a defect.
+
+- `/eng-uat-triage` runs the full audit; `/eng-uat-triage ENG-704 UAT-1776` re-checks specific tickets.
+- Five-tier ladder (close, waiting on regression or deployment, in flight, not started, umbrella),
+  each with an evidence chain and confidence level.
+- Produces a copy-paste Teams message grouped by the next blocking gate and owner, a full report,
+  and an interactive canvas.
+- Read-only: it never transitions, comments on, or links Jira issues; proposals are listed for a human.
+- Requires Python 3.10+ and a Jira API token (`ATLASSIAN_SITE`, `ATLASSIAN_EMAIL`,
+  `ATLASSIAN_API_TOKEN` in the environment or an `--env-file`).
+
+Invoke it from Agent chat:
+
+```text
+/eng-uat-triage
+```
+
 ### Ziosk Emulator
 
 Named-profile Plan/Apply/Verify workflows for a stock AOSP Ziosk emulator. Primary path is `-Profile Setup -DepotEntry <entry>` (Boot, ensure APKs, Install, LoadContent, StartZapp, Verify). Focused operations: `Boot`, `LoadContent`, `Build`, `Install`, `-Profile StartZapp`, `VerifyEnvironment`, plus two-phase RN proof. StartZapp is the approval gate. Preview with `-PlanOnly`.
