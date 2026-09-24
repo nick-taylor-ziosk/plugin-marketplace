@@ -17,6 +17,8 @@ the shared code itself has a defect.
   customer codes, custom field IDs, and policy (windows, definition of done, sensitivity).
 - **Schemas** (`schemas/`) — `snapshot.v1` and `triage-report.v1` interchange contracts.
 - **Canvas template** (`templates/triage.canvas.template.tsx`) — imports only `cursor/canvas`.
+  Click a table header to sort by that column; click again to reverse, and a third time to
+  restore the engine's order.
 - **Docs** — `docs/PIPELINE.md` (the contract) and `docs/BENCHMARKS.md` (the five golden cases).
 
 ## Prerequisites

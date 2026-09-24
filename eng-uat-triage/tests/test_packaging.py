@@ -216,6 +216,14 @@ class HygieneTests(unittest.TestCase):
             with self.subTest(component=component):
                 self.assertRegex(text, rf"<{component}\b")
 
+    def test_canvas_tables_sort_with_distinct_persisted_state(self) -> None:
+        text = TEMPLATE.read_text(encoding="utf-8")
+        self.assertNotIn("headers={[", text, "table headers must come from useSortableTable")
+        sort_keys = re.findall(r'useSortableTable\("([^"]+)"', text)
+        self.assertEqual(text.count("<Table "), len(sort_keys))
+        state_keys = [*re.findall(r'useCanvasState<\w+>\("([^"]+)"', text), *sort_keys]
+        self.assertEqual(len(state_keys), len(set(state_keys)), state_keys)
+
 
 if __name__ == "__main__":
     unittest.main()
