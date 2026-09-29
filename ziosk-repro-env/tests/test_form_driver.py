@@ -1,0 +1,124 @@
+from __future__ import annotations
+
+import unittest
+from dataclasses import replace
+
+from support import (
+    GROUP_OPTIONS_TXRHLAB9090,
+    SITE_OPTIONS_TXRHLAB,
+    FakeClock,
+    FakeFormDevice,
+    FakeLabModeForm,
+    FakeSession,
+    test_config,
+)
+
+from repro_env.errors import FormError, GroupNotFoundError, SiteAmbiguousError, SiteNotFoundError
+from repro_env.form_driver import (
+    Evidence,
+    LabModeForm,
+    lookup_sites,
+    parse_group_option,
+    parse_site_option,
+    select_site_and_group,
+)
+
+EXACT = {"TXRHLAB9090": [SITE_OPTIONS_TXRHLAB[1].replace("item 2 of 6", "item 1 of 1")], "TXRHLAB": SITE_OPTIONS_TXRHLAB}
+GROUPS = {"TXRHLAB9090": GROUP_OPTIONS_TXRHLAB9090}
+
+
+def make(sites=EXACT, groups=GROUPS, *, config=None, **state):
+    form_state = FakeLabModeForm(sites_by_query=sites, groups_by_site=groups, **state)
+    config = config or test_config()
+    clock = FakeClock()
+    device = FakeFormDevice(form_state, config.settings_activity)
+    form = LabModeForm(FakeSession(form_state), device, config, Evidence(None), clock=clock, sleep=clock.sleep)
+    return form, form_state, device
+
+
+class OptionParsingTests(unittest.TestCase):
+    def test_site_and_group_option_texts(self) -> None:
+        option = parse_site_option("TXRHLAB9998 | TXRH_LAB_Ziosk_Product_UAT 9998, in list, item 5 of 6")
+        self.assertEqual(("TXRHLAB9998", "TXRH_LAB_Ziosk_Product_UAT 9998", 6), (option.code, option.name, option.total))
+        self.assertEqual("Dining_zMini_UAT", parse_group_option(GROUP_OPTIONS_TXRHLAB9090[0]))
+        self.assertIsNone(parse_site_option("No results found."))
+
+
+class SelectTests(unittest.TestCase):
+    def test_happy_path_submits_through_the_handle_cached_at_open(self) -> None:
+        form, state, device = make()
+        result = select_site_and_group(form, "TXRHLAB9090", "Dining_zMini_UAT", submit=True)
+        self.assertEqual({"site": "TXRHLAB9090", "group": "Dining_zMini_UAT"}, state.submitted)
+        self.assertEqual("2026-09-29 13:46:23", result.submitted_at_device)
+        self.assertEqual(["Dining_zMini_UAT", "TOGO_ZioskPro", "TOGO_ZMini"], result.groups)
+        self.assertEqual(1, device.broadcasts)
+        self.assertEqual("button", state.clicks[-1])
+
+    def test_dry_run_leaves_without_submitting(self) -> None:
+        form, state, _ = make()
+        select_site_and_group(form, "TXRHLAB9090", "Dining_zMini_UAT", submit=False)
+        self.assertIsNone(state.submitted)
+        self.assertFalse(state.open)
+
+    def test_only_site_and_group_are_touched(self) -> None:
+        form, state, _ = make()
+        select_site_and_group(form, "TXRHLAB9090", "Dining_zMini_UAT", submit=True)
+        touched = {click.split(":")[0] for click in state.clicks}
+        self.assertEqual({"site-field", "option", "group-spinner", "button"}, touched)
+
+    def test_a_stale_open_page_is_closed_before_a_fresh_open(self) -> None:
+        form, state, device = make(open=True, popover="group", site="TXRHLAB9090")
+        select_site_and_group(form, "TXRHLAB9090", "Dining_zMini_UAT", submit=True)
+        self.assertEqual(["dismiss", "close"], state.clicks[:2])
+        self.assertEqual(1, device.broadcasts)
+
+    def test_missing_site_fails_closed_and_flags_truncation(self) -> None:
+        ten = [f"TXBB{n:04d} | Store {n}, in list, item {i} of 10" for i, n in enumerate(range(461, 471), start=1)]
+        form, state, _ = make(sites={"TXBBLAB9090": ten})
+        with self.assertRaises(SiteNotFoundError) as raised:
+            select_site_and_group(form, "TXBBLAB9090", "Dining_zMini_UAT", submit=True)
+        self.assertTrue(raised.exception.details["possibly_truncated"])
+        self.assertIsNone(state.submitted)
+        self.assertFalse(state.open)
+
+    def test_duplicate_site_codes_are_ambiguous(self) -> None:
+        duplicate = ["TXRHLAB9090 | A, in list, item 1 of 2", "TXRHLAB9090 | B, in list, item 2 of 2"]
+        form, state, _ = make(sites={"TXRHLAB9090": duplicate})
+        with self.assertRaises(SiteAmbiguousError):
+            select_site_and_group(form, "TXRHLAB9090", "Dining_zMini_UAT", submit=True)
+        self.assertIsNone(state.submitted)
+
+    def test_unknown_group_fails_closed_with_the_offered_groups(self) -> None:
+        form, state, _ = make()
+        with self.assertRaises(GroupNotFoundError) as raised:
+            select_site_and_group(form, "TXRHLAB9090", "TXBB_LAB_zMini", submit=True)
+        self.assertEqual(["Dining_zMini_UAT", "TOGO_ZioskPro", "TOGO_ZMini"], raised.exception.details["groups"])
+        self.assertIsNone(state.submitted)
+        self.assertFalse(state.open)
+
+    def test_form_past_its_budget_is_not_submitted(self) -> None:
+        config = test_config()
+        config = replace(config, timeouts=replace(config.timeouts, form_budget_seconds=0.1))
+        form, state, _ = make(config=config)
+        with self.assertRaisesRegex(FormError, "budget"):
+            select_site_and_group(form, "TXRHLAB9090", "Dining_zMini_UAT", submit=True)
+        self.assertIsNone(state.submitted)
+
+
+class LookupTests(unittest.TestCase):
+    def test_prefix_lookup_lists_sites_and_closes(self) -> None:
+        form, state, _ = make()
+        result = lookup_sites(form, "TXRHLAB")
+        self.assertEqual(6, len(result.site_options))
+        self.assertIsNone(state.submitted)
+        self.assertFalse(state.open)
+
+    def test_site_lookup_lists_groups_and_closes(self) -> None:
+        form, state, _ = make()
+        result = lookup_sites(form, "", site_code="TXRHLAB9090")
+        self.assertEqual(["Dining_zMini_UAT", "TOGO_ZioskPro", "TOGO_ZMini"], result.groups)
+        self.assertFalse(state.open)
+
+
+if __name__ == "__main__":
+    unittest.main()

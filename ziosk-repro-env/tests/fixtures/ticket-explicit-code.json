@@ -1,0 +1,8 @@
+{
+  "key": "FE-90003",
+  "summary": "Loyalty auto-redemption hangs for 2 minutes",
+  "description": "Seen during regression. Build 7.2.32.54 also affected per QA.",
+  "Brand & Franchise": {"value": "Chili's Grill & Bar", "field_id": "customfield_10801"},
+  "Customer Config Version": {"value": "Frontend (FE) 7.2.32.47 NCR Plugin 5.18.5.10 POS Agent 5.18.5.15 Lab BRICLAB0051 (BRIC51) Device A3A5", "field_id": "customfield_10300"},
+  "comments": [{"id": "2", "body": "Retested on 7.2.32.442 build; FE-13318 unrelated."}]
+}

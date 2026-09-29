@@ -1,0 +1,20 @@
+{
+  "name": "ziosk-repro-env",
+  "description": "Ticket-to-repro unit: syncs a JetStream site and group on the dedicated sync tablet through Lab Mode (Appium), pulls and verifies the content against the JetStream manifest into C:\\system_depot, and hands off to ziosk-emulator with matching app versions.",
+  "version": "0.1.0",
+  "author": {
+    "name": "Ryan Vyas"
+  },
+  "keywords": [
+    "jetstream",
+    "lab-mode",
+    "sync",
+    "appium",
+    "system_depot",
+    "emulator",
+    "repro",
+    "jira",
+    "ziosk"
+  ],
+  "skills": "skills/"
+}

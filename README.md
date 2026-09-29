@@ -156,3 +156,18 @@ Invoke it from Agent chat:
 Named-profile Plan/Apply/Verify workflows for a stock AOSP Ziosk emulator. Primary path is `-Profile Setup -DepotEntry <entry>` (Boot, ensure APKs, Install, LoadContent, StartZapp, Verify). Focused operations: `Boot`, `LoadContent`, `Build`, `Install`, `-Profile StartZapp`, `VerifyEnvironment`, plus two-phase RN proof. StartZapp is the approval gate. Preview with `-PlanOnly`.
 
 Scriptless-install health check (no emulator/ADB): `scripts\Test-ZioskEmulatorInstall.ps1`.
+
+### Ziosk Repro Env
+
+Turns a Jira ticket into a repro environment on the emulator, using one dedicated sync tablet.
+
+- `/repro-env` resolves the ticket's JetStream site and ranked groups through a read-only Lab Mode search, and confirms the group with you.
+- The `ziosk-sync-agent` subagent runs `repro.py sync`: it switches the sync tablet through Lab Mode with Appium when needed, waits for JetStream to finish, and publishes `C:\system_depot\sync_<SITE>_<GROUP>_<manifest>` with every manifest file SHA-256-verified and a `sync-provenance.json`.
+- `repro.py setup-emulator` creates worktrees at the site's zapp and rnzapp tags, applies the Appium compat patch when it applies, and runs ziosk-emulator Setup. The result is recorded in `repro-env.json`.
+- Only the pinned sync tablet is ever used. Requires Python 3.10+, adb, Appium 3, and the Ziosk-signed Appium helper APKs.
+
+Invoke it from Agent chat:
+
+```text
+/repro-env
+```

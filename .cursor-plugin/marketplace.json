@@ -61,6 +61,11 @@
       "name": "ziosk-emulator",
       "source": "ziosk-emulator",
       "description": "Setup workflow (-Profile Setup -DepotEntry <entry>) for a stock AOSP Ziosk emulator: boot, ensure x86 APKs, install, load selected content, then start zapp. Focused advanced operations and two-phase RN proof remain."
+    },
+    {
+      "name": "ziosk-repro-env",
+      "source": "ziosk-repro-env",
+      "description": "Ticket-to-repro unit: resolves a Jira ticket's JetStream site and group, syncs them on the dedicated sync tablet through Lab Mode (Appium), publishes manifest-verified content to C:\\system_depot, and hands off to ziosk-emulator with version-matched APKs."
     }
   ]
 }

@@ -1,0 +1,43 @@
+{
+  "schema": 1,
+  "serial": "544741BE82F7",
+  "model": "Z600",
+  "depot_root": "C:\\system_depot",
+  "entry_prefix": "sync",
+  "su_path": "/system/xbin/su",
+  "appium": {
+    "port": 4725,
+    "commands": [["appium"], ["npx", "--yes", "appium"]],
+    "startup_seconds": 120
+  },
+  "agent": {
+    "package": "com.objectspectrum.Jetstream.Agent",
+    "settings_broadcast": "com.objectspectrum.Jetstream.Agent.settings",
+    "settings_activity": "com.objectspectrum.Jetstream.Agent/com.objectspectrum.Jetstream.Agent.SettingsWebActivity",
+    "ui_bundle": "assets/Z600-1_2_2/static/js/main.37088d4b.js"
+  },
+  "signer_package": "com.ttm.zapp",
+  "helpers": [
+    {"package": "io.appium.uiautomator2.server", "version_name": "10.3.3", "apk_pattern": "io.appium.uiautomator2.server-signed-*.apk"},
+    {"package": "io.appium.uiautomator2.server.test", "version_name": null, "apk_pattern": "io.appium.uiautomator2.server.test-signed-*.apk"},
+    {"package": "io.appium.settings", "version_name": "8.0.1", "apk_pattern": "io.appium.settings-signed-*.apk"}
+  ],
+  "helper_signer_sha256": "9c9252d5d9af8aee3eb66e31642a0be81226629a674b730bba599d72c0ee808a",
+  "timeouts": {
+    "form_budget_seconds": 50,
+    "options_seconds": 15,
+    "button_seconds": 12,
+    "applied_seconds": 90,
+    "sync_start_seconds": 300,
+    "sync_seconds": 7200,
+    "offline_seconds": 900,
+    "poll_seconds": 10
+  },
+  "pull": {
+    "trees": ["content", "settings", "Settings_Developer.xml", "databases", "csvFile", "liveDownloads", "localData", "jetstream/certs", "jetstream/system", "jetstream/temp"],
+    "jetstream_root_suffixes": [".db", ".data", ".log"]
+  },
+  "verify": {
+    "localized_paths": ["settings/Settings_Global.xml"]
+  }
+}

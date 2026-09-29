@@ -1,0 +1,3 @@
+WINDOW MANAGER WINDOWS (dumpsys window windows)
+  mCurrentFocus=Window{5497ff4 u0 com.objectspectrum.Jetstream.Agent/com.objectspectrum.Jetstream.Agent.SettingsWebActivity}
+  mFocusedApp=AppWindowToken{c1a2b3 token=Token{d4e5f6 ActivityRecord{a1b2c3 u0 com.objectspectrum.Jetstream.Agent/.SettingsWebActivity t12}}}

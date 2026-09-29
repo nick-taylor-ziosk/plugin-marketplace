@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "brands": [
+    {"code": "TXRH", "names": ["Texas Roadhouse", "TXRH", "TxRH"]},
+    {"code": "TXBB", "names": ["Bubba's 33", "Bubbas 33", "Bubbas", "TXBB"]},
+    {"code": "BRIC", "names": ["Chili's", "Chilis", "Brinker", "BRIC"]},
+    {"code": "BBIOB", "names": ["Outback", "Bloomin", "BBIOB"]},
+    {"code": "DRIOG", "names": ["Olive Garden", "DRIOG"]}
+  ]
+}

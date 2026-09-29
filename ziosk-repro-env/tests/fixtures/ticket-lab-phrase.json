@@ -1,0 +1,9 @@
+{
+  "key": "FE-90001",
+  "summary": "PayNow IPL/PATT back-out routes to IPL carousel instead of Home2",
+  "description": "Texas Roadhouse Lab 9090 (SSP/ZConnect site) on FE 7.2.32.62 experiences incorrect navigation in the Dining/Payment phase.",
+  "Brand & Franchise": {"value": null, "field_id": "customfield_10801"},
+  "Environment Found In": {"value": "Field - UAT", "field_id": "customfield_11102"},
+  "comments": [{"id": "1", "body": "Content group TXBB_LAB_zMini seen on the zMini device."}],
+  "issuelinks": [{"outward_issue": {"key": "UAT-90002", "fields": {"summary": "TXRHLab 9090 - Exiting Payment Flow leads to IPL not Home2"}}}]
+}

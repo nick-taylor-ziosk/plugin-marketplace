@@ -1,0 +1,12 @@
+{
+  "schema": 1,
+  "frontend_repo": "C:\\Users\\Ryan.Vyas\\source\\repos\\frontend",
+  "rnzapp_repo": "C:\\ReposForAI\\repos\\ZioskNext.Frontend\\react-native-zapp",
+  "worktree_root": "C:\\devInvestigate",
+  "compat": {
+    "submodule": "Core",
+    "branch": "feature/legacy-appium-runtime-neutral",
+    "target": "master",
+    "pull_request": "Core PR 14518 (read-only UI automation tree, debug.ziosk.a11y)"
+  }
+}
