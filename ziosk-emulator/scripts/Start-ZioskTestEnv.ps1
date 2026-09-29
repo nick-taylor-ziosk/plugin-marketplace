@@ -863,7 +863,8 @@ function Get-AdbDevicesOutput {
 
 function Test-EmulatorPresent {
     if (-not $script:PinnedSerial) { return $false }
-    $row = @(Get-AdbDeviceRows | Where-Object { $_.Serial -eq $script:PinnedSerial -and $_.State -eq "device" -and $_.IsEmulator }) | Select-Object -First 1
+    $rows = Get-AdbDeviceRows
+    $row = @($rows | Where-Object { $_.Serial -eq $script:PinnedSerial -and $_.State -eq "device" -and $_.IsEmulator }) | Select-Object -First 1
     return [bool]$row
 }
 
@@ -901,7 +902,8 @@ function Wait-PinnedSerialReappear {
     }
     $deadline = (Get-Date).AddSeconds($TimeoutSec)
     while ((Get-Date) -lt $deadline) {
-        $row = @(Get-AdbDeviceRows | Where-Object { $_.Serial -eq $script:PinnedSerial -and $_.State -eq "device" -and $_.IsEmulator }) | Select-Object -First 1
+        $rows = Get-AdbDeviceRows
+        $row = @($rows | Where-Object { $_.Serial -eq $script:PinnedSerial -and $_.State -eq "device" -and $_.IsEmulator }) | Select-Object -First 1
         if ($row) {
             $name = Get-QemuAvdNameForSerial -Serial $script:PinnedSerial
             if ($name) {

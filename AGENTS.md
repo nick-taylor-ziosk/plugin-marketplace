@@ -14,3 +14,4 @@
 - `settings/Settings_Global.xml` is rewritten on the tablet with table, center, and POS address, so it never matches its manifest hash.
 - Appium 3 `GET /appium/sessions` fails unless `session_discovery` is enabled; check the device for a running `io.appium.uiautomator2.server` process instead.
 - On Windows, `os.kill(pid, 0)` terminates the process. Check liveness with `OpenProcess` / `GetExitCodeProcess`.
+- ziosk-emulator: `Get-AdbDeviceRows` returns its rows wrapped (`, @($rows)`). Piping it directly (`Get-AdbDeviceRows | Where-Object`) filters the whole array as one object, which only works while a single device is attached. Assign `$rows = Get-AdbDeviceRows` first, then pipe `$rows`.

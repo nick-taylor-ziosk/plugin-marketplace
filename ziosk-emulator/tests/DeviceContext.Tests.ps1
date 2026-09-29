@@ -299,6 +299,16 @@ emulator-5556          device product:sdk_gphone_x86 model:Android_SDK_built_for
 Wait-PinnedSerialReappear -TimeoutSec 2
 Assert-True -Condition ($script:PinnedTransportId -eq "11") -Name "adb-root reconnect path may repin transport_id"
 
+$script:FakeDevicesText = @"
+List of devices attached
+54474155CB49           device usb:1-2 product:ziosk model:Z600 device:ziosk transport_id:22
+544741BE82F7           device usb:1-1 product:ziosk model:Z600 device:ziosk transport_id:24
+emulator-5556          device product:sdk_gphone_x86 model:Android_SDK_built_for_x86 device:generic_x86 transport_id:27
+"@
+Wait-PinnedSerialReappear -TimeoutSec 2
+Assert-True -Condition ($script:PinnedSerial -eq "emulator-5556" -and $script:PinnedTransportId -eq "27") -Name "adb-root reconnect repins only the emulator row while physical tablets are attached"
+Assert-True -Condition (Test-EmulatorPresent) -Name "emulator presence check works while physical tablets are attached"
+
 Reset-DeviceContextState
 Set-FakeAdb -DevicesText $ListingTwoEmus -AvdBySerial @{ "emulator-5556" = $Avd; "emulator-5554" = "other-avd" }
 Set-PinnedAvdTarget -Target ([pscustomobject]@{ Serial = "emulator-5556"; TransportId = "4"; AvdName = $Avd })
