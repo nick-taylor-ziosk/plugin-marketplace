@@ -37,6 +37,9 @@ class FakeWebDriver(BaseHTTPRequestHandler):
             ("GET", "/session/s1/element/e1/enabled"): (200, True),
             ("POST", "/session/s1/element/e1/click"): (200, None),
             ("POST", "/session/s1/element/e1/value"): (200, None),
+            ("GET", "/session/s1/element/e1/rect"): (200, {"x": 48, "y": 822, "width": 504, "height": 51}),
+            ("GET", "/session/s1/element/e2/rect"): (200, None),
+            ("POST", "/session/s1/execute/sync"): (200, True),
             ("GET", "/session/s1/source"): (200, "<hierarchy/>"),
             ("DELETE", "/session/s1"): (200, None),
             ("POST", "/session/s1/element/gone/click"): (404, {"error": "stale element reference", "message": "gone"}),
@@ -86,6 +89,21 @@ class ClientTests(unittest.TestCase):
         self.assertEqual({"platformName": "Android"}, create_body["capabilities"]["alwaysMatch"])
         value_body = next(body for method, path, body in FakeWebDriver.requests if path.endswith("/value"))
         self.assertEqual({"text": "TXRHLAB9090"}, value_body)
+
+    def test_rect_reads_the_element_box_and_rejects_an_empty_answer(self) -> None:
+        session = Session(self.url, "s1")
+        self.assertEqual({"x": 48, "y": 822, "width": 504, "height": 51}, session.rect("e1"))
+        with self.assertRaises(AppiumError):
+            session.rect("e2")
+
+    def test_scroll_sends_the_mobile_scroll_gesture_for_the_element(self) -> None:
+        session = Session(self.url, "s1")
+        self.assertTrue(session.scroll("e1", "down", 0.5))
+        body = next(body for method, path, body in FakeWebDriver.requests if path.endswith("/execute/sync"))
+        self.assertEqual(
+            {"script": "mobile: scrollGesture", "args": [{"elementId": "e1", "direction": "down", "percent": 0.5}]},
+            body,
+        )
 
     def test_webdriver_errors_keep_their_code(self) -> None:
         session = Session(self.url, "s1")

@@ -15,16 +15,30 @@ from support import (
 
 from repro_env.errors import FormError, GroupNotFoundError, SiteAmbiguousError, SiteNotFoundError
 from repro_env.form_driver import (
+    MAX_LIST_SCROLLS,
     Evidence,
     LabModeForm,
     lookup_sites,
     parse_group_option,
     parse_site_option,
+    scroll_direction,
     select_site_and_group,
 )
 
 EXACT = {"TXRHLAB9090": [SITE_OPTIONS_TXRHLAB[1].replace("item 2 of 6", "item 1 of 1")], "TXRHLAB": SITE_OPTIONS_TXRHLAB}
 GROUPS = {"TXRHLAB9090": GROUP_OPTIONS_TXRHLAB9090}
+OUTBACK_SITE = {"BBIOBLAB9950": ["BBIOBLAB9950 | BBIOBLAB 9950, in list, item 1 of 1"]}
+OUTBACK_GROUP_NAMES = [
+    "Bar_ZioskPro", "ToGo_ZioskPro", "UAT_Menu1_Dining_ZMini", "UAT_Menu3_Dining_ZMini", "UAT_Menu4_Dining_ZMini",
+    "UAT_Menu9_Dining_ZMini", "UAT_Menu5_Dining_ZMini", "UAT_Menu6_Dining_ZMini", "UAT_Menu2_Dining_ZMini",
+    "UAT_Menu7_Dining_ZMini", "UAT_Menu8_Dining_ZMini",
+]
+OUTBACK_GROUPS = {
+    "BBIOBLAB9950": [
+        f"{name}, in list, item {index} of {len(OUTBACK_GROUP_NAMES)}"
+        for index, name in enumerate(OUTBACK_GROUP_NAMES, start=1)
+    ]
+}
 
 
 def make(sites=EXACT, groups=GROUPS, *, config=None, **state):
@@ -103,6 +117,34 @@ class SelectTests(unittest.TestCase):
         with self.assertRaisesRegex(FormError, "budget"):
             select_site_and_group(form, "TXRHLAB9090", "Dining_zMini_UAT", submit=True)
         self.assertIsNone(state.submitted)
+
+
+class GroupScrollTests(unittest.TestCase):
+    def test_direction_follows_the_option_position_against_the_popup(self) -> None:
+        area = {"x": 0, "y": 100, "width": 500, "height": 400}
+        self.assertEqual("down", scroll_direction(area, {"x": 0, "y": 500, "width": 500, "height": 50}))
+        self.assertEqual("up", scroll_direction(area, {"x": 0, "y": 40, "width": 500, "height": 50}))
+        self.assertIsNone(scroll_direction(area, {"x": 0, "y": 450, "width": 500, "height": 50}))
+
+    def test_group_below_the_popup_edge_is_scrolled_into_view_before_the_click(self) -> None:
+        form, state, _ = make(sites=OUTBACK_SITE, groups=OUTBACK_GROUPS, visible_rows=8)
+        select_site_and_group(form, "BBIOBLAB9950", "UAT_Menu2_Dining_ZMini", submit=True)
+        self.assertEqual({"site": "BBIOBLAB9950", "group": "UAT_Menu2_Dining_ZMini"}, state.submitted)
+        self.assertEqual(["down"], [scroll["direction"] for scroll in state.scrolls])
+
+    def test_group_inside_the_popup_is_clicked_without_scrolling(self) -> None:
+        form, state, _ = make(sites=OUTBACK_SITE, groups=OUTBACK_GROUPS, visible_rows=8)
+        select_site_and_group(form, "BBIOBLAB9950", "UAT_Menu1_Dining_ZMini", submit=True)
+        self.assertEqual({"site": "BBIOBLAB9950", "group": "UAT_Menu1_Dining_ZMini"}, state.submitted)
+        self.assertEqual([], state.scrolls)
+
+    def test_group_that_never_scrolls_into_view_fails_closed(self) -> None:
+        form, state, _ = make(sites=OUTBACK_SITE, groups=OUTBACK_GROUPS, visible_rows=8, scroll_stuck=True)
+        with self.assertRaisesRegex(FormError, "outside the group list"):
+            select_site_and_group(form, "BBIOBLAB9950", "UAT_Menu2_Dining_ZMini", submit=True)
+        self.assertEqual(MAX_LIST_SCROLLS, len(state.scrolls))
+        self.assertIsNone(state.submitted)
+        self.assertFalse(state.open)
 
 
 class LookupTests(unittest.TestCase):

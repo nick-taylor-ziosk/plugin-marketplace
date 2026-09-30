@@ -119,6 +119,7 @@ GROUP_OPTIONS_TXRHLAB9090 = [
     "TOGO_ZioskPro, in list, item 2 of 3",
     "TOGO_ZMini, in list, item 3 of 3",
 ]
+ROW_HEIGHT = 50
 
 
 @dataclass
@@ -136,6 +137,10 @@ class FakeLabModeForm:
     touched_popover: bool = False
     submitted: dict[str, Any] | None = None
     clicks: list[str] = field(default_factory=list)
+    visible_rows: int | None = None
+    scroll_offset: int = 0
+    scroll_stuck: bool = False
+    scrolls: list[dict[str, Any]] = field(default_factory=list)
 
 
 class FakeSession:
@@ -150,6 +155,16 @@ class FakeSession:
         self._texts[key] = text
         return key
 
+    def _popover_texts(self) -> list[str]:
+        form = self.form
+        if form.popover == "site":
+            return form.sites_by_query.get(form.query, [])
+        return form.groups_by_site.get(form.site or "", [])
+
+    def _in_view(self, index: int) -> bool:
+        form = self.form
+        return form.visible_rows is None or form.scroll_offset <= index < form.scroll_offset + form.visible_rows
+
     def xpath(self, expression: str) -> list[str]:
         from repro_env import form_driver as fd
 
@@ -158,11 +173,9 @@ class FakeSession:
             return []
         if form.popover:
             if expression == fd.LIST_OPTIONS:
-                if form.popover == "site":
-                    texts = form.sites_by_query.get(form.query, [])
-                else:
-                    texts = form.groups_by_site.get(form.site or "", [])
-                return [self._element(f"option:{index}", text) for index, text in enumerate(texts)]
+                return [self._element(f"option:{index}", text) for index, text in enumerate(self._popover_texts())]
+            if expression == fd.LIST_SCROLL_AREA:
+                return [self._element("webview-area", ""), self._element("list-area", "")]
             if expression == fd.NO_RESULTS and form.popover == "site" and not form.sites_by_query.get(form.query):
                 return [self._element("no-results", "No results found.")]
             if expression == fd.DISMISS_BUTTON:
@@ -188,6 +201,26 @@ class FakeSession:
     def is_enabled(self, element: str) -> bool:
         return element == "button" and bool(self.form.site and self.form.group)
 
+    def rect(self, element: str) -> dict[str, float]:
+        form = self.form
+        rows = form.visible_rows or len(self._popover_texts())
+        if element == "webview-area":
+            return {"x": 0, "y": 0, "width": 600, "height": ROW_HEIGHT * (rows + 6)}
+        if element == "list-area":
+            return {"x": 0, "y": 0, "width": 500, "height": ROW_HEIGHT * rows}
+        index = int(element.split(":", 1)[1])
+        return {"x": 0, "y": ROW_HEIGHT * (index - form.scroll_offset), "width": 500, "height": ROW_HEIGHT}
+
+    def scroll(self, element: str, direction: str, percent: float) -> bool:
+        form = self.form
+        form.scrolls.append({"element": element, "direction": direction, "percent": percent})
+        if element != "list-area" or form.scroll_stuck or form.visible_rows is None:
+            return False
+        step = int(form.visible_rows * percent) * (1 if direction == "down" else -1)
+        last_offset = max(len(self._popover_texts()) - form.visible_rows, 0)
+        form.scroll_offset = min(max(form.scroll_offset + step, 0), last_offset)
+        return form.scroll_offset < last_offset
+
     def click(self, element: str) -> None:
         form = self.form
         form.clicks.append(element)
@@ -196,11 +229,11 @@ class FakeSession:
             if form.popover == "site":
                 form.site = form.sites_by_query[form.query][index].split(" |", 1)[0]
                 form.group = None
-            else:
+            elif self._in_view(index):
                 form.group = form.groups_by_site[form.site][index].split(",", 1)[0]
             form.popover = None
         elif element == "group-spinner":
-            form.popover, form.touched_popover = "group", True
+            form.popover, form.touched_popover, form.scroll_offset = "group", True, 0
         elif element == "dismiss":
             form.popover = None
         elif element == "close":

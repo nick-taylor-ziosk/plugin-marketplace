@@ -22,8 +22,11 @@ DISMISS_BUTTON = "//android.widget.Button[@text='Dismiss']"
 SITE_FIELD = "//*[@text='Site']/following::android.widget.EditText[1]"
 GROUP_SPINNER = "//android.widget.Spinner[contains(@text, 'Group')]"
 LIST_OPTIONS = "//*[contains(@text, ', in list, item ')]"
+LIST_SCROLL_AREA = "//*[@scrollable='true'][.//*[contains(@text, ', in list, item ')]]"
 NO_RESULTS = "//*[@text='No results found.']"
 SERVER_RESULT_LIMIT = 10
+MAX_LIST_SCROLLS = 6
+LIST_SCROLL_PERCENT = 0.5
 ZAPP_RECLAIM_SECONDS = 75
 
 _SITE_OPTION = re.compile(r"^(?P<code>[^|]+?) \| (?P<name>.+), in list, item (?P<index>\d+) of (?P<total>\d+)$")
@@ -49,6 +52,14 @@ def parse_site_option(text: str) -> SiteOption | None:
 def parse_group_option(text: str) -> str | None:
     match = _GROUP_OPTION.match(text)
     return match["name"].strip() if match else None
+
+
+def scroll_direction(area: dict[str, float], option: dict[str, float]) -> str | None:
+    if option["y"] + option["height"] > area["y"] + area["height"]:
+        return "down"
+    if option["y"] < area["y"]:
+        return "up"
+    return None
 
 
 @dataclass
@@ -201,11 +212,41 @@ class LabModeForm:
         self.result.groups = [name for _, name in groups]
         return groups
 
+    def _group_option(self, group_name: str) -> str | None:
+        matches = [element for element, text in self._options() if parse_group_option(text) == group_name]
+        return matches[0] if len(matches) == 1 else None
+
+    def _list_area(self) -> tuple[str, dict[str, float]] | None:
+        """The WebView and the popup both scroll and hold the options; the smaller one is the popup."""
+
+        areas = [(element, self.session.rect(element)) for element in self.session.xpath(LIST_SCROLL_AREA)]
+        return min(areas, key=lambda area: area[1]["width"] * area[1]["height"], default=None)
+
+    def reveal_group(self, element: str, group_name: str) -> str:
+        """Options past the popup edge ignore clicks, so scroll the popup until the option sits inside it."""
+
+        scrolls = 0
+        while True:
+            area = self._list_area()
+            direction = scroll_direction(area[1], self.session.rect(element)) if area else None
+            if direction is None:
+                return element
+            if scrolls == MAX_LIST_SCROLLS:
+                raise FormError(f"{group_name} stayed outside the group list after {scrolls} scrolls")
+            self.session.scroll(area[0], direction, LIST_SCROLL_PERCENT)
+            scrolls += 1
+            self._sleep(0.5)
+            self.evidence.page(self.session, f"04-group-scroll-{scrolls}")
+            refreshed = self._group_option(group_name)
+            if refreshed is None:
+                raise FormError(f"{group_name} disappeared from the group list while scrolling")
+            element = refreshed
+
     def choose_group(self, group_name: str) -> None:
         matches = [element for element, name in self.open_groups() if name == group_name]
         if len(matches) != 1:
             raise GroupNotFoundError(f"site offers no single group named {group_name}", groups=self.result.groups)
-        self.session.click(matches[0])
+        self.session.click(self.reveal_group(matches[0], group_name))
         expected = f"{group_name} Group"
         shown = self._wait(
             lambda: [text for text in map(self.session.text, self.session.xpath(GROUP_SPINNER)) if text == expected],

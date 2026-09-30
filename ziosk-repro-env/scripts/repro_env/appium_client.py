@@ -110,6 +110,16 @@ class Session:
     def is_enabled(self, element: str) -> bool:
         return bool(self.command("GET", f"/element/{element}/enabled"))
 
+    def rect(self, element: str) -> dict[str, float]:
+        value = self.command("GET", f"/element/{element}/rect")
+        if not isinstance(value, dict):
+            raise AppiumError(f"element {element} returned no rect: {value!r}")
+        return value
+
+    def scroll(self, element: str, direction: str, percent: float) -> bool:
+        args = {"elementId": element, "direction": direction, "percent": percent}
+        return bool(self.execute("mobile: scrollGesture", args))
+
     def click(self, element: str) -> None:
         self.command("POST", f"/element/{element}/click", {})
 
