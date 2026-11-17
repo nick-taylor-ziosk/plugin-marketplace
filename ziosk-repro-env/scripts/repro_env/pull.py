@@ -13,7 +13,6 @@ from .config import TabletConfig
 from .device import Device
 
 ZIOSK_ROOT = "/data/ziosk"
-JETSTREAM_ROOT = f"{ZIOSK_ROOT}/jetstream"
 
 
 @dataclass
@@ -39,12 +38,7 @@ class PullReport:
 
 
 def plan_members(device: Device, config: TabletConfig) -> list[str]:
-    members = [tree for tree in config.pull_trees if device.exists(f"{ZIOSK_ROOT}/{tree}")]
-    for path in device.list_files(JETSTREAM_ROOT, max_depth=1):
-        name = path.rsplit("/", 1)[-1]
-        if name.endswith(config.jetstream_root_suffixes):
-            members.append(f"jetstream/{name}")
-    return members
+    return [tree for tree in config.pull_trees if device.exists(f"{ZIOSK_ROOT}/{tree}")]
 
 
 def tar_command(members: list[str]) -> str:

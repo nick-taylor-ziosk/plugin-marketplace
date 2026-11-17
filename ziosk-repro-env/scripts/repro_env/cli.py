@@ -15,7 +15,9 @@ from . import __version__
 from .config import load_config
 from .device import Device
 from .emulator import load_emulator_config, setup_emulator
+from .decide import sync_baseline_of
 from .errors import EXIT_OK, ReproError, UsageError
+from .form_driver import Station
 from .helpers import check_agent_ui, ensure_helpers, helper_statuses
 from .jobs import Job, JobStore
 from .locks import TabletLock
@@ -34,7 +36,7 @@ from .sync import (
     selection_json,
     status,
 )
-from .tablet_state import read_selection
+from .tablet_state import read_selection, read_sync_state
 from .ticket import load_brands, ticket_facts
 
 
@@ -67,6 +69,8 @@ def build_parser() -> argparse.ArgumentParser:
 
     select_parser = commands.add_parser("select", help="switch the tablet to SITE / GROUP through Lab Mode")
     _add_request(select_parser)
+    _add_station(select_parser)
+    select_parser.add_argument("--dry-run", action="store_true", help="choose SITE / GROUP, then close without Update Settings")
     _add_helpers(select_parser)
     _add_lock_wait(select_parser)
 
@@ -81,6 +85,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     sync_parser = commands.add_parser("sync", help="the sync unit: switch if needed, wait, pull, verify, publish")
     _add_request(sync_parser)
+    _add_station(sync_parser)
     _add_budget(sync_parser)
     _add_max_age(sync_parser)
     _add_helpers(sync_parser)
@@ -102,6 +107,16 @@ def build_parser() -> argparse.ArgumentParser:
 def _add_request(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("--site", required=True, help="exact JetStream site code, e.g. TXRHLAB9090")
     parser.add_argument("--group", required=True, help="exact group name, e.g. Dining_zMini_UAT")
+
+
+def _add_station(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--center", required=True, help="Center number for Lab Mode, e.g. 1")
+    parser.add_argument("--table", required=True, help="Table number for Lab Mode, e.g. 12")
+    parser.add_argument("--pos-ip", required=True, help="POS IP address for Lab Mode, e.g. 192.168.0.1")
+
+
+def _station(args: argparse.Namespace) -> Station:
+    return Station(center=args.center, table=args.table, pos_ip=args.pos_ip)
 
 
 def _add_budget(parser: argparse.ArgumentParser) -> None:
@@ -173,11 +188,29 @@ def _request_job(ctx: Context, args: argparse.Namespace) -> Job:
 
 def _select(ctx: Context, job: Job, args: argparse.Namespace) -> dict[str, Any]:
     job.previous_selection = selection_json(read_selection(ctx.device))
+    job.sync_baseline = sync_baseline_of(read_sync_state(ctx.device))
     job.record("helpers", **ensure_helpers(ctx.device, ctx.config, helpers_source(ctx, args.helpers)))
     job.record("agent_ui", **check_agent_ui(ctx.device, ctx.config, ctx.state.root / "cache"))
-    result = run_form(ctx, job, args.site, args.group, submit=True)
+    station = _station(args)
+    result = run_form(ctx, job, args.site, args.group, station, submit=not args.dry_run)
+    if args.dry_run:
+        return {
+            "final_state": "dry_run",
+            "site": result.site.label if result.site else None,
+            "group": args.group,
+            "station": asdict(station),
+            "groups": result.groups,
+            "timings": result.timings,
+            "selection": job.previous_selection,
+        }
     job.submitted_at_device = result.submitted_at_device
-    job.record("submitted", site=result.site.label if result.site else None, groups=result.groups, timings=result.timings)
+    job.record(
+        "submitted",
+        site=result.site.label if result.site else None,
+        groups=result.groups,
+        station=asdict(station),
+        timings=result.timings,
+    )
     ctx.jobs.save(job)
     applied = confirm_applied(ctx, args.site, args.group)
     return {
@@ -252,7 +285,7 @@ def run_command(args: argparse.Namespace) -> dict[str, Any]:
         return _locked(
             ctx, job, args,
             lambda: run_sync(
-                ctx, job, args.site, args.group,
+                ctx, job, args.site, args.group, _station(args),
                 budget_seconds=args.budget_minutes * 60,
                 max_age_hours=args.max_age_hours,
                 helpers_source=helpers_source(ctx, args.helpers),

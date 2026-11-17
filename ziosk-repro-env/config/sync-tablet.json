@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "serial": "544741BE82F7",
+  "serial": "54474126EF7E",
   "model": "Z600",
   "depot_root": "C:\\system_depot",
   "entry_prefix": "sync",
@@ -34,8 +34,7 @@
     "poll_seconds": 10
   },
   "pull": {
-    "trees": ["content", "settings", "Settings_Developer.xml", "databases", "csvFile", "liveDownloads", "localData", "jetstream/certs", "jetstream/system", "jetstream/temp"],
-    "jetstream_root_suffixes": [".db", ".data", ".log"]
+    "trees": ["content", "settings", "Settings_Developer.xml", "databases", "csvFile", "liveDownloads", "localData"]
   },
   "verify": {
     "localized_paths": ["settings/Settings_Global.xml"]

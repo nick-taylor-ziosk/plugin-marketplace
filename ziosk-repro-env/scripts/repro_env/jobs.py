@@ -26,6 +26,7 @@ class Job:
     created_at: str
     previous_selection: dict[str, Any] | None = None
     submitted_at_device: str | None = None
+    sync_baseline: dict[str, str | None] | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
     final_state: str | None = None
     result: dict[str, Any] | None = None

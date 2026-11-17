@@ -1,10 +1,11 @@
 """Drives the JetStream Agent's Lab Mode form (a WebView) through one Appium session.
 
-Only Site and Group are touched; Center, Table, and POS keep the tablet's values.
+Every field is set: Site, Group, Center, Table, and POS IP Address.
 """
 
 from __future__ import annotations
 
+import ipaddress
 import re
 import time
 from dataclasses import dataclass, field
@@ -14,13 +15,15 @@ from typing import Callable
 from .appium_client import Session, wait_until
 from .config import TabletConfig
 from .device import Device
-from .errors import AppiumError, FormError, GroupNotFoundError, SiteAmbiguousError, SiteNotFoundError
+from .errors import AppiumError, FormError, GroupNotFoundError, SiteAmbiguousError, SiteNotFoundError, UsageError
 
 UPDATE_BUTTON = "//*[@text='Update Settings']"
 CLOSE_BUTTON = "//*[@text='Close Button']"
 DISMISS_BUTTON = "//android.widget.Button[@text='Dismiss']"
 SITE_FIELD = "//*[@text='Site']/following::android.widget.EditText[1]"
+SITE_BUTTONS = "//*[@text='Site']/following::android.widget.Spinner[@text='Show suggestions']"
 GROUP_SPINNER = "//android.widget.Spinner[contains(@text, 'Group')]"
+CENTER, TABLE, POS_IP = "Center", "Table", "POS IP Address"
 LIST_OPTIONS = "//*[contains(@text, ', in list, item ')]"
 LIST_SCROLL_AREA = "//*[@scrollable='true'][.//*[contains(@text, ', in list, item ')]]"
 NO_RESULTS = "//*[@text='No results found.']"
@@ -52,6 +55,33 @@ def parse_site_option(text: str) -> SiteOption | None:
 def parse_group_option(text: str) -> str | None:
     match = _GROUP_OPTION.match(text)
     return match["name"].strip() if match else None
+
+
+def field_tap_area(label: str) -> str:
+    return f"//*[@text='{label}']/following::android.view.View[@clickable='true'][1]"
+
+
+def field_input(label: str) -> str:
+    return f"//android.widget.EditText[contains(@hint, '{label}')]"
+
+
+@dataclass(frozen=True)
+class Station:
+    center: str
+    table: str
+    pos_ip: str
+
+    def __post_init__(self) -> None:
+        for name, value in (("center", self.center), ("table", self.table)):
+            if not re.fullmatch(r"-?\d+", value):
+                raise UsageError(f"{name} must be a whole number, not {value!r}")
+        try:
+            ipaddress.ip_address(self.pos_ip)
+        except ValueError:
+            raise UsageError(f"POS IP address {self.pos_ip!r} is not an IPv4 or IPv6 address") from None
+
+    def by_label(self) -> dict[str, str]:
+        return {CENTER: self.center, TABLE: self.table, POS_IP: self.pos_ip}
 
 
 def scroll_direction(area: dict[str, float], option: dict[str, float]) -> str | None:
@@ -156,7 +186,30 @@ class LabModeForm:
     def _options(self) -> list[tuple[str, str]]:
         return [(element, self.session.text(element)) for element in self.session.xpath(LIST_OPTIONS)]
 
+    def _site_and_group_empty(self) -> bool:
+        site = self.session.xpath(SITE_FIELD)
+        group = self.session.xpath(GROUP_SPINNER)
+        return bool(site and group) and self.session.text(site[0]) == "" and self.session.text(group[0]) == "Group"
+
+    def clear_site(self) -> None:
+        """A saved site shows a clear button left of the suggestions button; it empties Site and Group together."""
+
+        field_ = self._wait(lambda: self.session.xpath(SITE_FIELD), timeout=self.config.timeouts.options_seconds)
+        if not field_:
+            raise FormError("Site field not found")
+        if self.session.text(field_[0]) == "":
+            return
+        buttons = self.session.xpath(SITE_BUTTONS)
+        if len(buttons) != 2:
+            raise FormError("Site clear button not found")
+        self.session.click(buttons[0])
+        if not self._wait(self._site_and_group_empty, timeout=5):
+            raise FormError("Site and Group did not empty after the Site clear button was tapped")
+        self.evidence.page(self.session, "01-site-cleared")
+        self._mark("site_cleared")
+
     def search(self, query: str) -> list[tuple[str, SiteOption]]:
+        self.clear_site()
         field_ = self._wait(lambda: self.session.xpath(SITE_FIELD), timeout=self.config.timeouts.options_seconds)
         if not field_:
             raise FormError("Site field not found")
@@ -257,6 +310,40 @@ class LabModeForm:
         self.evidence.page(self.session, "05-group-chosen")
         self._mark("group_chosen")
 
+    def _field_shows(self, label: str, value: str) -> bool:
+        return any(self.session.text(element) == value for element in self.session.xpath(field_input(label)))
+
+    def fill_field(self, label: str, value: str) -> None:
+        """Once a list has been opened the inputs leave the tree until their field is tapped."""
+
+        area = self._wait(lambda: self.session.xpath(field_tap_area(label)), timeout=self.config.timeouts.options_seconds)
+        if not area:
+            raise FormError(f"{label} field not found")
+        self.session.click(area[0])
+        entry = self._wait(lambda: self.session.xpath(field_input(label)), timeout=5)
+        if not entry:
+            raise FormError(f"{label} did not open for typing after it was tapped")
+        self.session.clear(entry[0])
+        self.session.send_keys(entry[0], value)
+        if not self._wait(lambda: self._field_shows(label, value), timeout=5):
+            raise FormError(f"{label} does not show {value} after typing it")
+        self._mark(f"{label.split()[0].lower()}_filled")
+
+    def fill_station(self, station: Station) -> None:
+        for label, value in station.by_label().items():
+            self.fill_field(label, value)
+        self.evidence.page(self.session, "06-station-filled")
+        self.press_enter()
+
+    def press_enter(self) -> None:
+        """The keyboard covers Update Settings until its green arrow key is pressed."""
+
+        self.session.execute("mobile: performEditorAction", {"action": "go"})
+        if not self._wait(lambda: not self.session.execute("mobile: isKeyboardShown"), timeout=5):
+            raise FormError("the keyboard stayed open after Enter")
+        self.evidence.page(self.session, "07-keyboard-closed")
+        self._mark("keyboard_closed")
+
     def _ready_button(self, element: str | None) -> bool:
         if element is None:
             return False
@@ -275,6 +362,10 @@ class LabModeForm:
             return fresh[0]
         raise FormError("Update Settings is not present and enabled")
 
+    def require_update_button(self) -> None:
+        self._update_button()
+        self._mark("update_ready")
+
     def submit(self) -> None:
         element = self._update_button()
         if self._elapsed() > self.config.timeouts.form_budget_seconds:
@@ -292,14 +383,16 @@ class LabModeForm:
             pass
 
 
-def select_site_and_group(form: LabModeForm, site_code: str, group_name: str, *, submit: bool) -> FormResult:
+def fill_lab_mode(form: LabModeForm, site_code: str, group_name: str, station: Station, *, submit: bool) -> FormResult:
     form.open_fresh()
     try:
         form.choose_site(site_code)
         form.choose_group(group_name)
+        form.fill_station(station)
         if submit:
             form.submit()
         else:
+            form.require_update_button()
             form.cancel()
     except Exception:
         form.evidence.page(form.session, "99-failure")

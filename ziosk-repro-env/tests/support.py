@@ -134,8 +134,15 @@ class FakeLabModeForm:
     query: str = ""
     site: str | None = "TXRH0073"
     group: str | None = "Dining_ZMini"
+    station: dict[str, str] = field(
+        default_factory=lambda: {"Center": "1", "Table": "12", "POS IP Address": "192.168.17.162"}
+    )
+    focused: str | None = None
+    keyboard_shown: bool = False
+    editor_actions: list[str] = field(default_factory=list)
     touched_popover: bool = False
     submitted: dict[str, Any] | None = None
+    submitted_station: dict[str, str] | None = None
     clicks: list[str] = field(default_factory=list)
     visible_rows: int | None = None
     scroll_offset: int = 0
@@ -187,6 +194,15 @@ class FakeSession:
             return [self._element("button", "Update Settings")]
         if expression == fd.SITE_FIELD:
             return [self._element("site-field", form.site or "")]
+        if expression == fd.SITE_BUTTONS:
+            suggestions = [self._element("site-suggestions", "Show suggestions")]
+            return [self._element("site-clear", "Show suggestions")] + suggestions if form.site else suggestions
+        for label, value in form.station.items():
+            if expression == fd.field_tap_area(label):
+                return [self._element(f"tap:{label}", "")]
+            if expression == fd.field_input(label):
+                in_tree = not form.touched_popover or form.focused == label
+                return [self._element(f"input:{label}", value)] if in_tree else []
         if expression == fd.GROUP_SPINNER:
             return [self._element("group-spinner", f"{form.group} Group" if form.group else "Group")]
         if expression == fd.CLOSE_BUTTON:
@@ -228,26 +244,45 @@ class FakeSession:
             index = int(element.split(":", 1)[1])
             if form.popover == "site":
                 form.site = form.sites_by_query[form.query][index].split(" |", 1)[0]
-                form.group = None
             elif self._in_view(index):
-                form.group = form.groups_by_site[form.site][index].split(",", 1)[0]
+                name = form.groups_by_site[form.site][index].split(",", 1)[0]
+                form.group = None if form.group == name else name
             form.popover = None
+        elif element == "site-clear":
+            form.site, form.group, form.query = None, None, ""
         elif element == "group-spinner":
             form.popover, form.touched_popover, form.scroll_offset = "group", True, 0
         elif element == "dismiss":
             form.popover = None
         elif element == "close":
             form.open = False
-        elif element == "button":
+        elif element.startswith("tap:"):
+            form.focused, form.keyboard_shown = element.split(":", 1)[1], True
+        elif element == "button" and not form.keyboard_shown:
             form.submitted = {"site": form.site, "group": form.group}
+            form.submitted_station = dict(form.station)
             form.open = False
 
     def clear(self, element: str) -> None:
-        self.form.query = ""
+        if element.startswith("input:"):
+            self.form.station[element.split(":", 1)[1]] = ""
+        else:
+            self.form.query = ""
 
     def send_keys(self, element: str, text: str) -> None:
+        if element.startswith("input:"):
+            self.form.station[element.split(":", 1)[1]] += text
+            return
         self.form.query = text
         self.form.popover, self.form.touched_popover = "site", True
+
+    def execute(self, script: str, args: dict[str, Any] | None = None) -> Any:
+        if script == "mobile: isKeyboardShown":
+            return self.form.keyboard_shown
+        if script == "mobile: performEditorAction":
+            self.form.editor_actions.append((args or {})["action"])
+            self.form.keyboard_shown = False
+        return None
 
     def page_source(self) -> str:
         return "<hierarchy/>"

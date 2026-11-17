@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
 
 from .tablet_state import Snapshot, SyncState
@@ -20,10 +21,14 @@ class Decision:
     manifest_id: str | None = None
 
 
-def sync_done(sync: SyncState, submitted_at_device: str | None) -> bool:
+def sync_baseline_of(sync: SyncState) -> dict[str, str | None]:
+    return {"completed_at": sync.completed_at, "manifest_synced": sync.manifest_synced}
+
+
+def sync_done(sync: SyncState, baseline: Mapping[str, str | None] | None) -> bool:
     if sync.in_progress or not sync.settled:
         return False
-    return submitted_at_device is None or (sync.completed_at or "") >= submitted_at_device
+    return baseline is None or sync_baseline_of(sync) != dict(baseline)
 
 
 def decide(
@@ -33,7 +38,7 @@ def decide(
     *,
     cached_manifests: frozenset[str],
     fresh_cached_manifest: str | None,
-    submitted_at_device: str | None,
+    sync_baseline: Mapping[str, str | None] | None,
 ) -> Decision:
     """fresh_cached_manifest is the newest verified entry young enough to reuse without switching."""
 
@@ -45,7 +50,7 @@ def decide(
         if fresh_cached_manifest:
             return Decision(CACHED, "a recent verified entry exists; the tablet was not switched", fresh_cached_manifest)
         return Decision(SELECT, f"tablet is on {selection.site_code} / {selection.group_name}")
-    if not sync_done(sync, submitted_at_device):
+    if not sync_done(sync, sync_baseline):
         return Decision(AWAIT_SYNC, f"sync_status={sync.status!r}; waiting for a completed sync of the current manifest")
     if sync.manifest_current in cached_manifests:
         return Decision(CACHED, "the depot already has this manifest", sync.manifest_current)

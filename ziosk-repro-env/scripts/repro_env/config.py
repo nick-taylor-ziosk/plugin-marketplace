@@ -48,7 +48,6 @@ class TabletConfig:
     helper_signer_sha256: str
     timeouts: Timeouts
     pull_trees: tuple[str, ...]
-    jetstream_root_suffixes: tuple[str, ...]
     localized_paths: frozenset[str]
 
     @property
@@ -101,7 +100,6 @@ def parse_config(document: Any, *, source: str = "sync-tablet.json") -> TabletCo
         helper_signer_sha256=_require(document, "helper_signer_sha256", str, source).lower(),
         timeouts=timeout_values,
         pull_trees=tuple(_require(pull, "trees", list, f"{source}.pull")),
-        jetstream_root_suffixes=tuple(_require(pull, "jetstream_root_suffixes", list, f"{source}.pull")),
         localized_paths=frozenset(_require(verify, "localized_paths", list, f"{source}.verify")),
     )
 

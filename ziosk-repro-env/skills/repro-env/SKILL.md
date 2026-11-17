@@ -5,7 +5,7 @@ description: Turn a Jira ticket into a ready repro environment. Resolves the tic
 
 # Repro environment for a ticket
 
-The main agent owns the ticket and the emulator. The sync tablet work is one unit, `repro.py sync`, which a thin subagent runs.
+The main agent owns the ticket and the emulator. The sync tablet work is one unit, `repro.py sync`.
 
 ## Plugin root
 
@@ -24,11 +24,13 @@ Start from the absolute path of this `SKILL.md`. Walk up to the first `.cursor-p
    - `site_not_found` / `site_ambiguous`: show `searched` to the user and ask. Explore with `lookup --query <code prefix>` (at least 3 characters; the search matches code prefixes only and returns at most 10 results).
    - Always confirm the group with the user in one AskQuestion (recommended option = `suggested_group`). The tool never guesses a group.
 3. **Preview (optional, read-only):** `py "<plugin-root>\scripts\repro.py" plan --site <SITE> --group <GROUP>` shows the current tablet selection, whether it will switch, and matching depot entries.
-4. **Sync.** Dispatch the `ziosk-sync-agent` subagent with `SCRIPT=<plugin-root>\scripts\repro.py`, `SITE`, `GROUP`. It runs `sync` and returns the JSON verbatim. If that subagent is not on the user's allowed list, run the same command yourself in a background shell and wait for it:
+4. **Sync.** `sync` fills every Lab Mode field, so it also needs Center, Table, and POS IP Address. Ask the user for them when they are not given; `status` shows the tablet's current center and table. Run the command in a background shell and wait for it:
 
    ```powershell
-   py "<plugin-root>\scripts\repro.py" sync --site <SITE> --group <GROUP>
+   py "<plugin-root>\scripts\repro.py" sync --site <SITE> --group <GROUP> --center <CENTER> --table <TABLE> --pos-ip <POS_IP>
    ```
+
+   To check the form steps without switching the tablet, run `select` with the same arguments plus `--dry-run`: it fills the form and closes it without pressing Update Settings (`final_state: dry_run`).
 
    `ready` or `cached` returns `entry`, `path`, and `provenance` (`sync-provenance.json`: site, group, manifest, verification, app versions).
 5. **Emulator.** Build version-matched APKs and set up the emulator from the entry:
@@ -56,8 +58,8 @@ Start from the absolute path of this `SKILL.md`. Walk up to the first `.cursor-p
 
 ## Safety
 
-- Only the pinned sync tablet `544741BE82F7` is used; the tool refuses any other serial. Never run adb against `54474155CB49`.
+- Only the pinned sync tablet `54474126EF7E` (`serial` in `config/sync-tablet.json`) is used; the tool refuses any other serial. Never run adb against `54474155CB49`.
 - Site switches and helper installs on the pinned tablet have standing approval. Each job records the previous site and group.
-- The tool only sets Site and Group in Lab Mode. Do not edit JetStream files and do not call the JetStream API directly.
+- The tool sets all five Lab Mode fields (Site, Group, Center, Table, POS IP Address) and nothing else. Do not edit JetStream files and do not call the JetStream API directly.
 - Do not drive the tablet by hand (Appium, uiautomator, taps) during a run. Direct control is for diagnosing a failed run, and only when the user asks.
-- Depot entries contain `jetstream/configuration.data`, which holds the tablet's Agent API key. Never paste its contents.
+- Depot entries do not include `jetstream`. Never print `jetstream/configuration.data` from the tablet (it holds the Agent API key).

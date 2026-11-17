@@ -10,7 +10,7 @@ from pathlib import Path
 
 from support import FakeClock
 
-from repro_env.decide import AWAIT_SYNC, CACHED, PULL, SELECT, WAIT_ONLINE, decide
+from repro_env.decide import AWAIT_SYNC, CACHED, PULL, SELECT, WAIT_ONLINE, decide, sync_baseline_of
 from repro_env.errors import BusyError
 from repro_env.jobs import JobStore
 from repro_env.locks import TabletLock
@@ -28,9 +28,9 @@ def snapshot(selection: Selection = ON_REQUEST, sync: SyncState = SETTLED, onlin
     return Snapshot(online, online, "com.ttm.zapp/com.ttm.zapp.ZActivity", "2026-09-29 13:58:25", selection, sync, {}, None)
 
 
-def step(shot: Snapshot, *, cached=frozenset(), fresh=None, submitted=None) -> str:
+def step(shot: Snapshot, *, cached=frozenset(), fresh=None, baseline=None) -> str:
     return decide("TXRHLAB9090", "Dining_zMini_UAT", shot, cached_manifests=cached,
-                  fresh_cached_manifest=fresh, submitted_at_device=submitted).step
+                  fresh_cached_manifest=fresh, sync_baseline=baseline).step
 
 
 class DecideTests(unittest.TestCase):
@@ -45,9 +45,14 @@ class DecideTests(unittest.TestCase):
         self.assertEqual(AWAIT_SYNC, step(snapshot(sync=SYNCING)))
         self.assertEqual(AWAIT_SYNC, step(snapshot(sync=replace(SETTLED, manifest_synced=PRIOR))))
 
-    def test_completion_older_than_this_runs_submit_waits(self) -> None:
-        self.assertEqual(AWAIT_SYNC, step(snapshot(), submitted="2026-09-29 13:54:00"))
-        self.assertEqual(PULL, step(snapshot(), submitted="2026-09-29 13:46:23"))
+    def test_sync_unchanged_since_submit_waits(self) -> None:
+        self.assertEqual(AWAIT_SYNC, step(snapshot(), baseline=sync_baseline_of(SETTLED)))
+
+    def test_new_completion_after_submit_pulls_even_when_the_tablet_changed_timezone(self) -> None:
+        earlier_zone = replace(SETTLED, completed_at="2026-09-29 15:53:34", manifest_synced=PRIOR)
+        self.assertEqual(PULL, step(snapshot(), baseline=sync_baseline_of(earlier_zone)))
+        later_zone = replace(SETTLED, completed_at="2026-09-29 11:53:34")
+        self.assertEqual(PULL, step(snapshot(sync=later_zone), baseline=sync_baseline_of(SETTLED)))
 
     def test_synced_manifest_already_in_depot_is_cached(self) -> None:
         self.assertEqual(CACHED, step(snapshot(), cached=frozenset({CURRENT})))
@@ -98,12 +103,12 @@ class JobStoreTests(unittest.TestCase):
             store = JobStore(Path(directory))
             job = store.new("TXRHLAB9090", "Dining_zMini_UAT")
             job.previous_selection = {"site_code": "TXRH0073"}
-            job.submitted_at_device = "2026-09-29 13:46:23"
+            job.sync_baseline = {"completed_at": None, "manifest_synced": PRIOR}
             job.record("submitted")
             store.save(job)
             resumed = store.latest_open("TXRHLAB9090", "Dining_zMini_UAT")
             self.assertEqual(job.job_id, resumed.job_id)
-            self.assertEqual("2026-09-29 13:46:23", resumed.submitted_at_device)
+            self.assertEqual(job.sync_baseline, resumed.sync_baseline)
             resumed.final_state = "ready"
             store.save(resumed)
             self.assertIsNone(store.latest_open("TXRHLAB9090", "Dining_zMini_UAT"))

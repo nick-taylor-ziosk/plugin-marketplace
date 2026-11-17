@@ -14,7 +14,7 @@ from . import __version__
 from .appium_client import Session, wait_until
 from .appium_server import AppiumServer
 from .config import TabletConfig
-from .decide import AWAIT_SYNC, CACHED, PULL, SELECT, WAIT_ONLINE, decide, sync_done
+from .decide import AWAIT_SYNC, CACHED, PULL, SELECT, WAIT_ONLINE, decide, sync_baseline_of, sync_done
 from .device import Device
 from .errors import (
     DeviceError,
@@ -33,10 +33,11 @@ from .form_driver import (
     Evidence,
     FormResult,
     LabModeForm,
+    Station,
+    fill_lab_mode,
     lookup_matching,
     lookup_sites,
     parse_site_option,
-    select_site_and_group,
 )
 from .ticket import TicketFacts, rank_groups, suggested_group
 from .helpers import check_agent_ui, ensure_helpers, helper_statuses
@@ -192,14 +193,16 @@ def session_capabilities(config: TabletConfig) -> dict[str, Any]:
     }
 
 
-def run_form(ctx: Context, job: Job, site_code: str, group_name: str, *, submit: bool, attempts: int = 2) -> FormResult:
+def run_form(
+    ctx: Context, job: Job, site_code: str, group_name: str, station: Station, *, submit: bool, attempts: int = 2
+) -> FormResult:
     with AppiumServer(ctx.config, ctx.state.logs):
         for attempt in range(1, attempts + 1):
             evidence = Evidence(ctx.state.evidence(job.job_id) / f"form-{attempt}")
             with Session.create(ctx.config.appium_url, session_capabilities(ctx.config)) as session:
                 form = LabModeForm(session, ctx.device, ctx.config, evidence)
                 try:
-                    return select_site_and_group(form, site_code, group_name, submit=submit)
+                    return fill_lab_mode(form, site_code, group_name, station, submit=submit)
                 except FormError as error:
                     job.record("form_failed", attempt=attempt, error=str(error), evidence=str(evidence.directory))
                     ctx.jobs.save(job)
@@ -298,7 +301,7 @@ def await_sync(ctx: Context, job: Job, site_code: str, group_name: str, *, budge
                            manifest_synced=snapshot.sync.manifest_synced)
                 ctx.jobs.save(job)
                 ctx.log(f"sync_status={last_status}")
-            if sync_done(snapshot.sync, job.submitted_at_device):
+            if sync_done(snapshot.sync, job.sync_baseline):
                 return snapshot
         if time.monotonic() >= deadline:
             raise SyncStillRunning(
@@ -324,7 +327,7 @@ def plan(ctx: Context, site_code: str, group_name: str, *, max_age_hours: float)
         site_code, group_name, snapshot,
         cached_manifests=frozenset(entry.manifest_id for entry in entries),
         fresh_cached_manifest=fresh.manifest_id if fresh else None,
-        submitted_at_device=None,
+        sync_baseline=None,
     )
     return {
         "final_state": "plan",
@@ -343,6 +346,7 @@ def run_sync(
     job: Job,
     site_code: str,
     group_name: str,
+    station: Station,
     *,
     budget_seconds: float,
     max_age_hours: float,
@@ -357,7 +361,7 @@ def run_sync(
             site_code, group_name, snapshot,
             cached_manifests=frozenset(entry.manifest_id for entry in entries),
             fresh_cached_manifest=fresh.manifest_id if fresh else None,
-            submitted_at_device=job.submitted_at_device,
+            sync_baseline=job.sync_baseline,
         )
         job.record("decision", step=decision.step, reason=decision.reason)
         ctx.jobs.save(job)
@@ -373,14 +377,16 @@ def run_sync(
         if selected_this_run:
             raise SelectionNotAppliedError("the tablet left the requested selection after this run switched it")
         job.previous_selection = selection_json(snapshot.selection)
+        job.sync_baseline = sync_baseline_of(snapshot.sync)
         job.record("helpers", **ensure_helpers(ctx.device, ctx.config, helpers_source))
         job.record("agent_ui", **check_agent_ui(ctx.device, ctx.config, ctx.state.root / "cache"))
-        result = run_form(ctx, job, site_code, group_name, submit=True)
+        result = run_form(ctx, job, site_code, group_name, station, submit=True)
         job.submitted_at_device = result.submitted_at_device
         job.record(
             "submitted",
             site=result.site.label if result.site else None,
             groups=result.groups,
+            station=asdict(station),
             previous=job.previous_selection,
             timings=result.timings,
         )
