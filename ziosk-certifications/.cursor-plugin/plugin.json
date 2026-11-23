@@ -1,0 +1,16 @@
+{
+  "name": "ziosk-certifications",
+  "version": "0.1.0",
+  "description": "Read-only Ziosk payment-certification context: certification layers and lifecycle, processor paths, Z600 test execution, EMV tags and receipts, artifact locations, troubleshooting, and live status lookups.",
+  "author": {
+    "name": "Ziosk Frontend"
+  },
+  "keywords": [
+    "ziosk",
+    "certification",
+    "emv",
+    "payments",
+    "certs"
+  ],
+  "skills": "skills/"
+}

@@ -18,6 +18,11 @@
       "description": "Read-only Ziosk platform, content-pipeline, and local workflow context."
     },
     {
+      "name": "ziosk-certifications",
+      "source": "ziosk-certifications",
+      "description": "Read-only Ziosk payment-certification context: lifecycle, processor paths, Z600 test execution, EMV tags and receipts, artifact locations, troubleshooting, and live status lookups."
+    },
+    {
       "name": "ziosk-device-content",
       "source": "ziosk-device-content",
       "description": "Targeted, review-gated Ziosk tablet content inspection and transfer."

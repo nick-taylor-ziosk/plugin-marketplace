@@ -42,6 +42,19 @@ Loop after installing the Checkpoint plugin:
 
 Read-only context for the Ziosk tablet, BOH, JetStream, device content, and layout publication pipeline. Install it alongside an operational Ziosk plugin to establish the common terminology and source-versus-generated artifact boundaries.
 
+### Ziosk Certifications
+
+Read-only reference for Ziosk payment certifications. It covers:
+
+- certification layers and the lifecycle;
+- processor and gateway paths;
+- how test cases run on the Z600 Certification Tests menu;
+- EMV tags and receipts;
+- where test material and tools live;
+- troubleshooting playbooks and a glossary.
+
+Agents load `/ziosk-certifications` automatically for certification work. The skill never stores current status; it gives live Jira and Confluence lookups instead.
+
 ### Ziosk Device Content
 
 Provides targeted inspection, pull, and push workflows for explicitly requested `/data/ziosk` content.
